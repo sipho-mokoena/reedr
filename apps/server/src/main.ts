@@ -1,35 +1,26 @@
 import { loadConfig } from "./config.ts";
-import { createApp } from "./app.ts";
+import { createApp, type AppDeps } from "./app.ts";
 import type { TtsBackend } from "./ports.ts";
 
-async function chooseBackend(): Promise<TtsBackend> {
+async function chooseBackend(): Promise<{ backend: TtsBackend; debug?: AppDeps["debug"] }> {
   if (process.env.REEDR_WORKER === "fake") {
     const { FakeBackend } = await import("./testing/fake-backend.ts");
-    return testBackend(new FakeBackend(JSON.parse(process.env.REEDR_FAKE ?? "{}")));
+    const fake = new FakeBackend(JSON.parse(process.env.REEDR_FAKE ?? "{}"));
+    return {
+      backend: fake,
+      debug: {
+        calls: () => fake.calls,
+        state: (pool) => ({ loaded: pool.loaded(), maxConcurrent: fake.maxConcurrent }),
+      },
+    };
   }
   throw new Error("the Python backend is not wired yet");
 }
 
-let fake: import("./testing/fake-backend.ts").FakeBackend | undefined;
-function testBackend(backend: import("./testing/fake-backend.ts").FakeBackend): TtsBackend {
-  fake = backend;
-  return backend;
-}
-
 const config = loadConfig();
-const backend = await chooseBackend();
+const { backend, debug } = await chooseBackend();
 const probe = await backend.probe();
-const { app, pool } = createApp({
-  config,
-  backend,
-  probe,
-  extend: fake
-    ? (app) =>
-        app
-          .get("/__test/calls", () => fake!.calls)
-          .get("/__test/state", () => ({ loaded: pool.loaded(), maxConcurrent: fake!.maxConcurrent }))
-    : undefined,
-});
+const { app, pool } = createApp({ config, backend, probe, debug });
 app.listen({ hostname: config.host, port: config.port });
 console.log(`reedr server listening on ${config.host}:${app.server?.port}`);
 

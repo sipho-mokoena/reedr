@@ -2,8 +2,8 @@
   "name": "@reedr/server",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Elysia WebSocket server: auth, job queue per device, lookahead, caches, optional LLM cleanup.",
+  "type": "module",
   "scripts": {
     "start": "bun src/main.ts",
     "dev": "bun --watch src/main.ts",

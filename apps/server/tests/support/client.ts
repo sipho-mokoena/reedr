@@ -21,7 +21,10 @@ export class TestClient {
         this.messages.push(message);
         if (message.type === "audio") this.pendingHeader = message;
       } else if (this.pendingHeader) {
-        this.audio.push({ header: this.pendingHeader, wav: new Uint8Array(event.data as ArrayBuffer) });
+        this.audio.push({
+          header: this.pendingHeader,
+          wav: new Uint8Array(event.data as ArrayBuffer),
+        });
         this.pendingHeader = null;
       } else {
         throw new Error("binary frame without an audio header");

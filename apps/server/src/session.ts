@@ -4,7 +4,9 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "@reedr/core";
+import { deriveSeed, type Device } from "@reedr/core";
 import type { DevicePool } from "./device-pool.ts";
+import { Job } from "./job.ts";
 import type { BackendProbe } from "./ports.ts";
 import type { ServerConfig } from "./config.ts";
 
@@ -25,6 +27,7 @@ export interface SessionDeps {
 export class Session {
   private authenticated = false;
   private closed = false;
+  private readonly jobs = new Map<string, Job>();
 
   constructor(private readonly deps: SessionDeps) {}
 
@@ -32,7 +35,10 @@ export class Session {
     if (this.closed) return;
     const parsed = parseClientMessage(raw);
     if (!parsed.ok) {
-      this.closeWith(this.authenticated ? PROTOCOL_CLOSE.badMessage : PROTOCOL_CLOSE.badToken, parsed.error);
+      this.closeWith(
+        this.authenticated ? PROTOCOL_CLOSE.badMessage : PROTOCOL_CLOSE.badToken,
+        parsed.error,
+      );
       return;
     }
     const message = parsed.value;
@@ -49,15 +55,89 @@ export class Session {
   }
 
   onMalformed(reason: string): void {
-    this.closeWith(this.authenticated ? PROTOCOL_CLOSE.badMessage : PROTOCOL_CLOSE.badToken, reason);
+    this.closeWith(
+      this.authenticated ? PROTOCOL_CLOSE.badMessage : PROTOCOL_CLOSE.badToken,
+      reason,
+    );
   }
 
   onClose(): void {
     this.closed = true;
+    for (const job of this.jobs.values()) job.cancel();
+    this.jobs.clear();
   }
 
-  private handle(_message: ClientMessage): void {
-    // Jobs arrive in the next slice.
+  private handle(message: ClientMessage): void {
+    switch (message.type) {
+      case "speak":
+        this.speak(message);
+        break;
+      case "append":
+        this.jobs.get(message.job)?.append(message.sentences);
+        break;
+      case "played":
+        this.jobs.get(message.job)?.markPlayed(message.i);
+        break;
+      case "seek":
+        this.jobs.get(message.job)?.seek(message.i);
+        break;
+      case "cancel":
+        this.jobs.get(message.job)?.cancel();
+        this.jobs.delete(message.job);
+        break;
+      case "hello":
+        break;
+    }
+  }
+
+  private resolveDevice(job: string, choice: "auto" | "cpu" | "gpu"): Device {
+    const { probe, transport } = this.deps;
+    const hasGpu = probe.devices.includes("gpu");
+    if (choice === "gpu" && !hasGpu) {
+      transport.send({ type: "notice", job, message: "GPU unavailable, using the CPU" });
+      return "cpu";
+    }
+    return choice === "auto" ? (hasGpu ? "gpu" : "cpu") : choice;
+  }
+
+  private speak(message: Extract<ClientMessage, { type: "speak" }>): void {
+    const { probe, pool, config, transport } = this.deps;
+    this.jobs.get(message.job)?.cancel();
+    this.jobs.delete(message.job);
+    if (!probe.voices.includes(message.voice)) {
+      transport.send({
+        type: "error",
+        job: message.job,
+        message: `unknown voice "${message.voice}"`,
+      });
+      return;
+    }
+    const device = this.resolveDevice(message.job, message.device);
+    const voice = message.voice;
+    const job = new Job(
+      message.job,
+      {
+        synthesize: (text, signal) => {
+          const seed = deriveSeed(text, voice, probe.revision);
+          return pool.run(device, signal, (worker) =>
+            worker.generate({ text, voice, seed }, signal),
+          );
+        },
+        send: (m) => {
+          if (!this.closed) transport.send(m);
+        },
+        sendBinary: (data) => {
+          if (!this.closed) transport.sendBinary(data);
+        },
+      },
+      {
+        from: message.from,
+        lookahead: config.lookahead,
+        sentences: message.sentences.filter((s) => s.i >= message.from),
+      },
+    );
+    this.jobs.set(message.job, job);
+    job.start();
   }
 
   private sendReady(): void {

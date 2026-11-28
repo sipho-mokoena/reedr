@@ -8,8 +8,8 @@ export interface AppDeps {
   config: ServerConfig;
   backend: TtsBackend;
   probe: BackendProbe;
-  /** Extra routes for the test harness. */
-  extend?: (app: Elysia, pool: DevicePool) => Elysia;
+  /** Test-only introspection, served under /__test. Never set in production. */
+  debug?: { calls(): unknown; state(pool: DevicePool): unknown };
 }
 
 export function createApp(deps: AppDeps) {
@@ -19,6 +19,12 @@ export function createApp(deps: AppDeps) {
 
   const app = new Elysia()
     .get("/health", () => ({ ok: true, engine: probe.engine, devices: probe.devices }))
+    .get("/__test/calls", ({ status }) =>
+      deps.debug ? deps.debug.calls() : status(404, "not found"),
+    )
+    .get("/__test/state", ({ status }) =>
+      deps.debug ? deps.debug.state(pool) : status(404, "not found"),
+    )
     .ws("/ws", {
       open(ws) {
         sessions.set(
@@ -29,7 +35,7 @@ export function createApp(deps: AppDeps) {
             pool,
             transport: {
               send: (message) => void ws.send(JSON.stringify(message)),
-              sendBinary: (data) => void ws.send(data),
+              sendBinary: (data) => void ws.raw.send(data),
               close: (code, reason) => ws.close(code, reason),
             },
           }),
@@ -45,5 +51,5 @@ export function createApp(deps: AppDeps) {
         sessions.delete(ws.raw);
       },
     });
-  return { app: deps.extend ? deps.extend(app as never, pool) : app, pool };
+  return { app, pool };
 }

@@ -23,7 +23,10 @@ describe("connection", () => {
       devices: ["cpu", "gpu"],
       llm: false,
     });
-    const ready = client.messages[0] as Extract<(typeof client.messages)[number], { type: "ready" }>;
+    const ready = client.messages[0] as Extract<
+      (typeof client.messages)[number],
+      { type: "ready" }
+    >;
     expect(ready.voices).toContain("Diana");
     expect(ready.engine).toMatch(/kitten-tts-2-mini/);
     client.close();

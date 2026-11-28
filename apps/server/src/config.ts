@@ -49,7 +49,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     lookahead: number(env.REEDR_LOOKAHEAD, stored.lookahead ?? 4),
     idleUnloadMs: number(env.REEDR_IDLE_UNLOAD_MS, stored.idleUnloadMs ?? 10 * 60_000),
     cacheDir: join(configDir, "cache"),
-    cacheIncludeDevice: env.REEDR_CACHE_INCLUDE_DEVICE === "1" || (stored.cacheIncludeDevice ?? false),
+    cacheIncludeDevice:
+      env.REEDR_CACHE_INCLUDE_DEVICE === "1" || (stored.cacheIncludeDevice ?? false),
     configDir,
   };
 }

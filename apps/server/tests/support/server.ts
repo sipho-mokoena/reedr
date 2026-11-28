@@ -85,7 +85,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     });
   });
 
-  const config = JSON.parse(readFileSync(join(configDir, "config.json"), "utf8")) as { token: string };
+  const config = JSON.parse(readFileSync(join(configDir, "config.json"), "utf8")) as {
+    token: string;
+  };
   const httpUrl = `http://127.0.0.1:${port}`;
   const getJson = async (path: string) => (await fetch(`${httpUrl}${path}`)).json();
   return {
