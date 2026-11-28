@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FloatingPlayer } from "./floating-player";
-import { views } from "../player/fixtures";
+import { PlayerSettings } from "./player-settings";
+import { views, voices } from "../player/fixtures";
 
 const noop = () => {};
 const meta = {
@@ -42,4 +43,52 @@ export const AiCleanupUnavailable: Story = {
       },
     },
   },
+};
+
+const noop2 = () => {};
+export const WithSettings: Story = {
+  render: (args) => (
+    <FloatingPlayer {...args}>
+      <PlayerSettings
+        voice="Diana"
+        voices={voices}
+        device="auto"
+        devices={["cpu", "gpu"]}
+        speed={1.5}
+        aiCleanup={false}
+        aiAvailable
+        onVoice={noop2}
+        onDevice={noop2}
+        onSpeed={noop2}
+        onAiCleanup={noop2}
+      />
+    </FloatingPlayer>
+  ),
+};
+export const WithSettingsGpuUnavailable: Story = {
+  render: (args) => (
+    <FloatingPlayer
+      {...{
+        ...args,
+        view: {
+          ...views.playing,
+          notice: { level: "notice", message: "GPU unavailable, using the CPU." },
+        },
+      }}
+    >
+      <PlayerSettings
+        voice="Diana"
+        voices={voices}
+        device="cpu"
+        devices={["cpu"]}
+        speed={1}
+        aiCleanup={false}
+        aiAvailable={false}
+        onVoice={noop2}
+        onDevice={noop2}
+        onSpeed={noop2}
+        onAiCleanup={noop2}
+      />
+    </FloatingPlayer>
+  ),
 };

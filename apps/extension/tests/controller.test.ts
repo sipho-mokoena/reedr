@@ -19,7 +19,7 @@ class FakePlatform implements Platform {
   /** What the content script would extract from a tab. */
   extraction: {
     text: string;
-    blocks: { kind: "code" | "table"; start: number; end: number }[];
+    blocks: { kind: "code" | "table"; start: number; end: number; raw: string }[];
   } | null = null;
   extracted: { tabId: number; mode: string }[] = [];
   /** Simulates Chrome having closed the offscreen document behind our back. */
@@ -188,14 +188,17 @@ describe("Controller: reading a tab through its content script", () => {
   test("code and table blocks are announced to the server with the sentences that make them up", async () => {
     const platform = new FakePlatform();
     const text = "Before it.\n\nThere is a code block here.\n\nAfter it.";
-    platform.extraction = { text, blocks: [{ kind: "code", start: 12, end: 39 }] };
+    platform.extraction = {
+      text,
+      blocks: [{ kind: "code", start: 12, end: 39, raw: "lamp.on();" }],
+    };
     const controller = new Controller(platform);
     await controller.action({ type: "readTab", tabId: 1, mode: "page" });
     await controller.report({ type: "ready" });
     await controller.report({ type: "event", event: { type: "connected" } });
     expect(speakOf(platform)).toMatchObject({
       message: {
-        blocks: [{ kind: "code", sentences: [{ i: 1, text: "There is a code block here." }] }],
+        blocks: [{ kind: "code", sentences: [{ i: 1, text: "lamp.on();" }] }],
       },
     });
   });
@@ -225,6 +228,95 @@ describe("Controller: reading a tab through its content script", () => {
     await controller.report({ type: "event", event: { type: "connected" } });
     await controller.action({ type: "jumpSource", source: 1 });
     expect(platform.session.player.current).toBe(1); // "Three here."
+  });
+});
+
+describe("Controller: settings that change the audio", () => {
+  async function playing(aiCleanup = false) {
+    const platform = new FakePlatform();
+    platform.settings = { ...platform.settings, aiCleanup };
+    const controller = new Controller(platform);
+    await controller.action({ type: "read", text: "One here. Two here. Three here.", tabId: 1 });
+    await controller.report({ type: "ready" });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    await controller.report({
+      type: "event",
+      event: { type: "audio", job: "r1.0", i: 0, part: 0, last: true },
+    });
+    await controller.report({ type: "event", event: { type: "sentenceStarted", i: 0 } });
+    platform.offscreen.length = 0;
+    return { platform, controller };
+  }
+
+  test("a new voice, device or AI setting restarts from the current sentence with the new settings", async () => {
+    const { platform, controller } = await playing();
+    platform.settings = {
+      ...platform.settings,
+      voice: "Diana",
+      deviceByServer: { "ws://127.0.0.1:18026/ws": "cpu" },
+    };
+    await controller.action({ type: "settingsChanged" });
+    expect(platform.offscreen.map((c) => c.type)).toEqual([
+      "stopAudio",
+      "dropAudio",
+      "send",
+      "send",
+    ]);
+    expect(platform.offscreen.at(-2)).toEqual({
+      type: "send",
+      message: { type: "cancel", job: "r1.0" },
+    });
+    expect(speakOf(platform)).toMatchObject({
+      message: { job: "r1.1", voice: "Diana", device: "cpu", from: 0 },
+    });
+  });
+
+  test("with nothing being read a settings change does nothing", async () => {
+    const platform = new FakePlatform();
+    const controller = new Controller(platform);
+    await controller.action({ type: "settingsChanged" });
+    expect(platform.offscreen).toEqual([]);
+  });
+
+  test("the server's capabilities, as reported on connect, are kept for the player", async () => {
+    const { platform, controller } = await playing();
+    await controller.report({
+      type: "server",
+      info: {
+        engine: "e",
+        voices: ["Diana", "Otis"],
+        devices: ["cpu"],
+        llm: false,
+        exact: { cpu: true, gpu: null },
+      },
+    });
+    expect(platform.session.server).toMatchObject({
+      voices: ["Diana", "Otis"],
+      devices: ["cpu"],
+      llm: false,
+    });
+  });
+
+  test("with AI cleanup on, a restart sends the whole starting window as context", async () => {
+    const platform = new FakePlatform();
+    platform.settings = { ...platform.settings, aiCleanup: true };
+    platform.extraction = {
+      text: Array.from({ length: 9 }, (_, i) => `Sentence number ${i} here.`).join(" "),
+      blocks: [],
+    };
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 1, mode: "page" });
+    await controller.report({ type: "ready" });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    await controller.action({ type: "jump", i: 7 });
+    await controller.report({ type: "event", event: { type: "disconnected" } });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    const speaks = platform.offscreen.filter(
+      (c) => c.type === "send" && c.message.type === "speak",
+    );
+    const last = speaks.at(-1) as { message: { from: number; sentences: { i: number }[] } };
+    expect(last.message.from).toBe(7);
+    expect([...new Set(last.message.sentences.map((s) => s.i))]).toEqual([5, 6, 7, 8]);
   });
 });
 

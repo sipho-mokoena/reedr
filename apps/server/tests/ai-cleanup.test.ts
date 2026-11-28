@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vite-plus/test";
@@ -242,6 +242,43 @@ describe("code and table blocks", () => {
     );
     await client.waitFor(() => client.audio.length === 1);
     expect(await spoken()).toEqual(["There is a code block here."]);
+  });
+});
+
+describe("golden: a recording of the live model -> spoken text", () => {
+  const fixtures = join(import.meta.dirname, "fixtures/llm");
+  const { items } = JSON.parse(readFileSync(join(fixtures, "lighthouse.input.json"), "utf8")) as {
+    items: RewriteItem[];
+  };
+
+  test("replays the real answer: numbers spoken, page furniture skipped, the code block in one line", async () => {
+    const client = await start({ llm: { mode: "replay", dir: fixtures }, lookahead: 5 });
+    client.send(
+      speak(
+        [
+          "Dr. Mara Lind kept the light at Cape Orrin for 31 years.",
+          "Share this story on social media.",
+          "She climbed 214 steps every evening, in all weathers.",
+          "There is a code block here.",
+          "Subscribe to our newsletter for more stories like this.",
+        ],
+        { blocks: [{ kind: "code", sentences: [{ i: 3, text: items[3]!.text }] }] },
+      ),
+    );
+    await client.waitFor(
+      () =>
+        client.audio.length === 3 && client.messages.filter((m) => m.type === "skip").length === 2,
+    );
+    expect(await spoken()).toEqual([
+      "Doctor Mara Lind kept the light at Cape Orrin for thirty-one years.",
+      "She climbed two hundred and fourteen steps every evening, in all weathers.",
+      "A short code snippet that turns the lamp on and rotates it thirty degrees.",
+    ]);
+    expect(
+      client.messages.filter((m) => m.type === "skip").map((m) => (m as { i: number }).i),
+    ).toEqual([1, 4]);
+    expect(client.audioIndexes()).toEqual([0, 2, 3]);
+    expect(client.messages.some((m) => m.type === "notice")).toBe(false);
   });
 });
 

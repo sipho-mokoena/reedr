@@ -1,0 +1,34 @@
+{
+  "promptVersion": "1",
+  "model": "haiku",
+  "items": [
+    {
+      "i": 0,
+      "text": "Dr. Mara Lind kept the light at Cape Orrin for 31 years."
+    },
+    {
+      "i": 1,
+      "text": "Share this story on social media."
+    },
+    {
+      "i": 2,
+      "text": "She climbed 214 steps every evening, in all weathers."
+    },
+    {
+      "i": 3,
+      "text": "lamp.on(); lamp.rotate(30);",
+      "kind": "code"
+    },
+    {
+      "i": 4,
+      "text": "Subscribe to our newsletter for more stories like this."
+    }
+  ],
+  "output": {
+    "0": "Doctor Mara Lind kept the light at Cape Orrin for thirty-one years.",
+    "1": "",
+    "2": "She climbed two hundred and fourteen steps every evening, in all weathers.",
+    "3": "A short code snippet that turns the lamp on and rotates it thirty degrees.",
+    "4": ""
+  }
+}

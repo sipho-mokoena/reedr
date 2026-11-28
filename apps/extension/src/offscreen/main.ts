@@ -33,8 +33,9 @@ const queue = new AudioQueue({
 });
 
 const connection = new ServerConnection((url) => new WebSocket(url) as unknown as SocketLike, {
-  onConnected: () => {
+  onConnected: ({ engine, voices, devices, llm, exact }) => {
     backoff.reset();
+    report({ type: "server", info: { engine, voices, devices, llm, ...(exact ? { exact } : {}) } });
     event({ type: "connected" });
   },
   onDisconnected: (code) => event({ type: "disconnected", code }),

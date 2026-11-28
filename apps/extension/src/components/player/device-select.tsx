@@ -7,6 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { deviceOptions } from "@/lib/device-options";
 
 export interface DeviceSelectProps {
   value: DeviceChoice;
@@ -27,13 +28,11 @@ export function DeviceSelect({ value, available, exact, onChange }: DeviceSelect
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="auto">Auto{hasGpu ? " (GPU)" : " (CPU)"}</SelectItem>
-          <SelectItem value="cpu">
-            CPU{exact?.cpu === false ? " – fast, not bit-exact" : ""}
-          </SelectItem>
-          <SelectItem value="gpu" disabled={!hasGpu}>
-            GPU{!hasGpu ? " – unavailable" : exact?.gpu === false ? " – fast, not bit-exact" : ""}
-          </SelectItem>
+          {deviceOptions(available, exact).map((option) => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       {!hasGpu && <p className="text-xs text-muted-foreground">GPU unavailable on this server.</p>}

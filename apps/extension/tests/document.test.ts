@@ -29,6 +29,25 @@ describe("buildDocument", () => {
   });
 });
 
+describe("wireSentences with AI cleanup", () => {
+  const doc = buildDocument(
+    Array.from({ length: 12 }, (_, i) => `Sentence number ${i}.`).join(" "),
+  );
+
+  test("includes the earlier sentences of the starting window, as context, so the window is the same after a reconnect", () => {
+    expect(wireSentences(doc, 7, { context: true }).map((s) => s.i)).toEqual([
+      5, 6, 7, 8, 9, 10, 11,
+    ]);
+    expect(wireSentences(doc, 3, { context: true }).map((s) => s.i)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ]);
+  });
+
+  test("without AI cleanup only the sentences still to be spoken are sent", () => {
+    expect(wireSentences(doc, 7).map((s) => s.i)).toEqual([7, 8, 9, 10, 11]);
+  });
+});
+
 describe("wireSentences", () => {
   const doc = buildDocument("First one. Second one. Third one.");
 
@@ -51,8 +70,8 @@ describe("wireSentences", () => {
 describe("buildDocument with blocks", () => {
   test("sentences inside a code or table block are recorded as that block", () => {
     const text = "Before it.\n\nThere is a code block here.\n\nAfter it.";
-    const doc = buildDocument(text, [{ kind: "code", start: 12, end: 39 }]);
-    expect(doc.blocks).toEqual([{ kind: "code", sentences: [1] }]);
+    const doc = buildDocument(text, [{ kind: "code", start: 12, end: 39, raw: "a();" }]);
+    expect(doc.blocks).toEqual([{ kind: "code", sentences: [1], raw: "a();" }]);
   });
 
   test("no blocks, no entries", () => {
@@ -61,11 +80,13 @@ describe("buildDocument with blocks", () => {
 });
 
 describe("wireBlocks", () => {
-  test("gives the protocol shape, with the spoken text", () => {
+  test("gives the protocol shape, carrying the block's raw content for the AI to describe", () => {
     const text = "Before it.\n\nThere is a table here.\n\nAfter it.";
-    const doc = buildDocument(text, [{ kind: "table", start: 12, end: 34 }]);
+    const doc = buildDocument(text, [
+      { kind: "table", start: 12, end: 34, raw: "Year Ships 1990 412" },
+    ]);
     expect(wireBlocks(doc, 0)).toEqual([
-      { kind: "table", sentences: [{ i: 1, text: "There is a table here." }] },
+      { kind: "table", sentences: [{ i: 1, text: "Year Ships 1990 412" }] },
     ]);
     expect(wireBlocks(doc, 2)).toEqual([]);
   });

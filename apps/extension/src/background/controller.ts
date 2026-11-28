@@ -1,10 +1,12 @@
 import {
   initialPlayerState,
   reducePlayer,
+  windowOf,
   type PlayerCommand,
   type PlayerEvent,
   type PlayerState,
 } from "@reedr/core";
+import type { ServerInfo } from "../lib/server-info.ts";
 import { deviceFor, type Settings } from "../lib/settings.ts";
 import type {
   ContentMessage,
@@ -21,6 +23,8 @@ export interface Session {
   document: ReadingDocument | null;
   /** The tab being read, which receives highlight messages. */
   tabId: number | null;
+  /** What the server said it offers (voices, devices, AI cleanup), from its last `ready`. */
+  server: ServerInfo | null;
   /** The latest thing the user should know about (shown in the popup and the page). */
   notice: { level: "notice" | "error"; message: string } | null;
 }
@@ -29,6 +33,7 @@ export const emptySession = (): Session => ({
   player: initialPlayerState(),
   document: null,
   tabId: null,
+  server: null,
   notice: null,
 });
 
@@ -72,6 +77,8 @@ export class Controller {
           const extracted = await this.platform.extract(action.tabId, action.mode);
           return this.startReading(session, extracted?.text ?? "", action.tabId, extracted?.blocks);
         }
+        case "settingsChanged":
+          return this.dispatch(session, { type: "restart" });
         case "jumpSource": {
           const sentences = session.document?.sentences ?? [];
           const target = sentences.find((s) => s.source >= action.source);
@@ -97,6 +104,11 @@ export class Controller {
 
   /** A report from the offscreen document. */
   report(report: OffscreenReport): Promise<void> {
+    if (report.type === "server") {
+      return this.enqueue(async (session) => {
+        session.server = report.info;
+      });
+    }
     return this.enqueue((session) =>
       this.dispatch(
         session,
@@ -182,6 +194,9 @@ export class Controller {
         const settings = await platform.loadSettings();
         const document = session.document;
         if (!document) return;
+        // With AI cleanup the server needs the whole window the reading starts in (see wireSentences).
+        const first = settings.aiCleanup ? windowOf(command.from).start : command.from;
+        const blocks = wireBlocks(document, first);
         return platform.toOffscreen({
           type: "send",
           message: {
@@ -191,10 +206,8 @@ export class Controller {
             device: deviceFor(settings, settings.serverUrl),
             preprocess: settings.aiCleanup,
             from: command.from,
-            sentences: wireSentences(document, command.from),
-            ...(wireBlocks(document, command.from).length > 0
-              ? { blocks: wireBlocks(document, command.from) }
-              : {}),
+            sentences: wireSentences(document, command.from, { context: settings.aiCleanup }),
+            ...(blocks.length > 0 ? { blocks } : {}),
           },
         });
       }

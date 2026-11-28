@@ -1,6 +1,6 @@
 import { PopupView } from "@/components/player/popup-view";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { rememberDevice, deviceFor } from "@/lib/settings";
+import { rememberDevice, deviceFor, type Settings } from "@/lib/settings";
 import { sendAction, useServerInfo, useSession, useSettings } from "@/lib/use-extension";
 import { describePlayer } from "@/lib/view-model";
 
@@ -15,6 +15,11 @@ export function Popup() {
   const server = useServerInfo(settings.serverUrl, settings.token, loaded);
   const info = server?.ok ? server.info : null;
   const view = describePlayer(session);
+  /** Save a setting that changes the audio, then carry on from the current sentence with it. */
+  const change = async (next: Settings) => {
+    await update(next);
+    await sendAction({ type: "settingsChanged" });
+  };
   // A failed connection test is worth showing even when the player itself is idle.
   if (server && !server.ok && !view.notice)
     view.notice = { level: "error", message: server.message };
@@ -37,15 +42,15 @@ export function Popup() {
         onStop={() => void sendAction({ type: "stop" })}
         onPrev={() => void sendAction({ type: "prev" })}
         onNext={() => void sendAction({ type: "next" })}
-        onVoice={(voice) => void update({ ...settings, voice })}
-        onDevice={(device) => void update(rememberDevice(settings, settings.serverUrl, device))}
+        onVoice={(voice) => void change({ ...settings, voice })}
+        onDevice={(device) => void change(rememberDevice(settings, settings.serverUrl, device))}
         onSpeed={(speed) => {
           void update({ ...settings, speed });
           void sendAction({ type: "setSpeed", rate: speed });
         }}
         showWidget={settings.showSelectionWidget}
         onShowWidget={(showSelectionWidget) => void update({ ...settings, showSelectionWidget })}
-        onAiCleanup={(aiCleanup) => void update({ ...settings, aiCleanup })}
+        onAiCleanup={(aiCleanup) => void change({ ...settings, aiCleanup })}
         onOpenOptions={() => void chrome.runtime.openOptionsPage()}
       />
     </TooltipProvider>

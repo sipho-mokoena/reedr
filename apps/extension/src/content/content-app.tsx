@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { FloatingPlayer } from "@/components/page/floating-player";
 import { SelectionWidget } from "@/components/page/selection-widget";
+import { PlayerSettings } from "@/components/page/player-settings";
+import { deviceFor, rememberDevice, type Settings } from "@/lib/settings";
 import { sendAction, useSession, useSettings } from "@/lib/use-extension";
 import { describePlayer } from "@/lib/view-model";
 import { widgetPosition } from "./widget-position";
@@ -74,10 +76,16 @@ const FONT = {
 
 export function ContentApp({ tabId, host }: { tabId: number; host: HTMLElement }) {
   const session = useSession();
-  const [settings] = useSettings();
+  const [settings, update] = useSettings();
   const position = useSelectionPosition(host);
   const view = describePlayer(session);
   const reading = session?.tabId === tabId && view.status !== "idle";
+  const server = session?.server;
+  /** Save a setting that changes the audio, then carry on from the current sentence with it. */
+  const change = async (next: Settings) => {
+    await update(next);
+    await sendAction({ type: "settingsChanged" });
+  };
 
   return (
     <div style={FONT}>
@@ -98,7 +106,27 @@ export function ContentApp({ tabId, host }: { tabId: number; host: HTMLElement }
             onStop={() => void sendAction({ type: "stop" })}
             onPrev={() => void sendAction({ type: "prev" })}
             onNext={() => void sendAction({ type: "next" })}
-          />
+          >
+            <PlayerSettings
+              voice={settings.voice}
+              voices={server?.voices ?? []}
+              device={deviceFor(settings, settings.serverUrl)}
+              devices={server?.devices ?? ["cpu"]}
+              exact={server?.exact}
+              speed={settings.speed}
+              aiCleanup={settings.aiCleanup}
+              aiAvailable={server?.llm ?? false}
+              onVoice={(voice) => void change({ ...settings, voice })}
+              onDevice={(device) =>
+                void change(rememberDevice(settings, settings.serverUrl, device))
+              }
+              onSpeed={(speed) => {
+                void update({ ...settings, speed });
+                void sendAction({ type: "setSpeed", rate: speed });
+              }}
+              onAiCleanup={(aiCleanup) => void change({ ...settings, aiCleanup })}
+            />
+          </FloatingPlayer>
         </div>
       )}
     </div>

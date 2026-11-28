@@ -14,3 +14,13 @@ expectations" section fixed them up front; this file is the record.
 | 7   | Storybook                       | `storybook build` plus a story per component and state                                                                               | Components that no longer render                                  | Pixel-level visuals          |
 
 The LLM and the Python worker are always injected at their interface; tests never call the live LLM.
+
+## Seams added while building (all at an interface the code already had)
+
+| #   | Seam                        | Public interface under test                                                           |
+| --- | --------------------------- | ------------------------------------------------------------------------------------- |
+| 8   | Extension controller        | `Controller.action` / `Controller.report` with a fake `Platform` (no browser)         |
+| 9   | Offscreen document          | `ServerConnection` (fake socket), `AudioQueue` (fake `<audio>`)                       |
+| 10  | Content script              | `mapFromRoots` / `mapFromRange` / `extractPage` / `ReadingView` on jsdom + saved HTML |
+| 11  | LLM record/replay           | `CachingRewriter`, `ReplayRewriter`, `llmCacheKey`, `normalizeOutput`                 |
+| 12  | Built extension in Chromium | `REEDR_E2E=1`: real service worker, offscreen document, content script, `<audio>`     |

@@ -62,7 +62,7 @@ describe("mapFromRoots", () => {
     document.body.innerHTML = "<p>Before.</p><pre><code>a();\nb();</code></pre><p>After.</p>";
     const map = mapFromRoots([document.body]);
     expect(map.text).toBe("Before.\n\nThere is a code block here.\n\nAfter.");
-    expect(map.blocks).toEqual([{ kind: "code", start: 9, end: 36 }]);
+    expect(map.blocks).toEqual([{ kind: "code", start: 9, end: 36, raw: "a(); b();" }]);
     const note = segmentSentences(map.text)[1]!;
     expect(covered(map, note.start, note.end).join("")).toBe("a();\nb();");
   });
@@ -72,7 +72,7 @@ describe("mapFromRoots", () => {
       "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table><p>After.</p>";
     const map = mapFromRoots([document.body]);
     expect(map.text).toBe("There is a table here.\n\nAfter.");
-    expect(map.blocks[0]).toMatchObject({ kind: "table" });
+    expect(map.blocks[0]).toMatchObject({ kind: "table", raw: "A B 1 2" });
     expect(covered(map, 0, 22).join("")).toBe("AB12");
   });
 

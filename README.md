@@ -83,6 +83,18 @@ cd apps/extension && REEDR_E2E=1 vp test run e2e                 # built extensi
 - Worker stdio framing: `docs/worker-protocol.md`.
 - Why the seeding and caching work the way they do: `docs/adr/0002`, `docs/adr/0003`.
 
+## Clean up text with AI (optional, off by default)
+
+Turn it on in the popup or the in-page player. The server then asks `claude` (Haiku, run locked down: no tools, no
+MCP, a neutral working directory) to tidy each window of sentences: numbers and abbreviations spoken out, page
+furniture ("Share this", "Subscribe") dropped, code and tables described in one line. It needs the `claude`
+command installed and signed in on the **server** machine; if it is missing, fails or takes more than 25 s, reedr
+reads the rule-based text and tells you. Answers are recorded under `.reedr/llm-cache` and replayed, so a window is
+only ever sent once. The text of the window being cleaned is sent to Anthropic; nothing else leaves your machine.
+
+Environment: `REEDR_LLM=off` disables it, `REEDR_LLM_TIMEOUT_MS`, `REEDR_CLAUDE` (path to the command).
+Record a fixture from the live model: `bun apps/server/src/cli/record-llm.ts <input.json> <dir>`.
+
 ## Remote access over Tailscale (documented only; nothing here runs it)
 
 The server only ever listens on `127.0.0.1`. To reach it from another machine, expose it with Tailscale

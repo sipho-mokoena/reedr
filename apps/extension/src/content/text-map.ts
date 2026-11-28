@@ -13,6 +13,8 @@ export interface TextBlock {
   /** Offsets of the spoken placeholder line in `text`. */
   start: number;
   end: number;
+  /** The block's own content (whitespace collapsed, capped), for the AI cleanup to describe in a short line. */
+  raw: string;
 }
 
 export interface TextMap {
@@ -42,6 +44,7 @@ const NEVER_READ = new Set([
   "HEAD",
   "TITLE",
 ]);
+const MAX_RAW_CHARS = 600;
 const NOTE = { code: "There is a code block here.", table: "There is a table here." } as const;
 
 interface Entry {
@@ -183,7 +186,17 @@ function build(entries: Entry[]): TextMap {
 
   return {
     text,
-    blocks: specials.map(({ kind, start, end }) => ({ kind, start, end })),
+    blocks: specials.map(({ kind, start, end, nodes }) => ({
+      kind,
+      start,
+      end,
+      raw: nodes
+        .map((node) => node.data)
+        .join(kind === "code" ? "" : " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, MAX_RAW_CHARS),
+    })),
     rangesFor(start, end) {
       const ranges: Range[] = [];
       let run: { node: number; first: number; last: number } | null = null;

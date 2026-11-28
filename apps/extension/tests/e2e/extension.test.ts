@@ -12,7 +12,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page, type Worker } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { RecordingStore, llmCacheKey } from "../../../server/src/llm/cache.ts";
 import { startServer, type RunningServer } from "../../../server/tests/support/server.ts";
+import golden from "../golden/article.json" with { type: "json" };
 
 const enabled = process.env.REEDR_E2E === "1";
 const extensionRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -373,5 +375,121 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
       expect(document_.blocks.map((b) => b.kind)).toEqual(["code", "table"]);
       await page.close();
     }, 90_000);
+
+    describe("player settings and AI cleanup", () => {
+      let other: RunningServer;
+      let llmDir: string;
+      const settingsFor = (url: string, token: string, extra: Record<string, unknown> = {}) => ({
+        serverUrl: url,
+        token,
+        voice: "Diana",
+        speed: 3,
+        aiCleanup: false,
+        showSelectionWidget: true,
+        deviceByServer: {},
+        ...extra,
+      });
+      const useServer = (running: RunningServer, extra: Record<string, unknown> = {}) =>
+        worker.evaluate(
+          (settings) => chrome.storage.local.set({ settings }),
+          settingsFor(running.url, running.token, extra),
+        );
+
+      beforeAll(async () => {
+        llmDir = mkdtempSync(join(tmpdir(), "reedr-e2e-llm-"));
+        // The first window of the article (sentences 0-4): the AI empties sentence 1 and rewrites sentence 0.
+        const items = golden.sentences.slice(0, 5).map((text, i) => ({ i, text }));
+        new RecordingStore(llmDir).putSync(llmCacheKey({ items }), {
+          items,
+          output: {
+            "0": "Doctor Mara Lind kept the light at Cape Orrin for thirty-one years.",
+            "1": "",
+            "2": items[2]!.text,
+            "3": items[3]!.text,
+            "4": items[4]!.text,
+          },
+        });
+      });
+      afterAll(async () => {
+        await other?.stop();
+        rmSync(llmDir, { recursive: true, force: true });
+        await useServer(server);
+      });
+
+      test("changing the voice in the player restarts from the current sentence; the GPU is greyed out when the server has none", async () => {
+        other = await startServer({
+          fake: { devices: ["cpu"], delayMs: 150 },
+          llm: { mode: "replay", dir: llmDir },
+        });
+        await useServer(other, { speed: 1 });
+        await openPage();
+        await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+        await player().waitFor();
+        await until(async () => (await highlighted()) !== null, "reading to start");
+        await player()
+          .getByRole("button", { name: /^Voice:/ })
+          .click();
+        await player().getByRole("menuitemradio", { name: "Otis" }).click();
+        await until(
+          async () => (await other.calls()).some((c) => c.voice === "Otis"),
+          "speech in the new voice",
+        );
+        const before = await highlighted();
+        expect(before).not.toBeNull();
+        await player()
+          .getByRole("button", { name: /^Device:/ })
+          .click();
+        await expect(
+          player().getByRole("menuitemradio", { name: "GPU – unavailable" }).isDisabled(),
+        ).resolves.toBe(true);
+        await expect(
+          player().getByRole("menuitemradio", { name: "Auto (CPU)" }).isEnabled(),
+        ).resolves.toBe(true);
+        await player().getByRole("menuitemradio", { name: "CPU", exact: true }).click();
+        const stored = (await worker.evaluate(
+          async () => (await chrome.storage.local.get("settings")).settings,
+        )) as { voice: string; deviceByServer: Record<string, string> };
+        expect(stored.voice).toBe("Otis");
+        expect(stored.deviceByServer[other.url]).toBe("cpu");
+        if (process.env.REEDR_SHOTS)
+          await page.screenshot({ path: join(process.env.REEDR_SHOTS, "player-settings.png") });
+        await action({ type: "stop" });
+        await page.close();
+      }, 90_000);
+
+      test("with AI cleanup on, skipped sentences are never highlighted, and a window with no recording falls back with a notice", async () => {
+        await useServer(other, { aiCleanup: true });
+        await openPage();
+        await page.evaluate(() => {
+          const seen = new Set<string>();
+          (window as unknown as { __seen: Set<string> }).__seen = seen;
+          setInterval(() => {
+            const h = (
+              CSS as unknown as { highlights: Map<string, Iterable<Range>> }
+            ).highlights.get("reedr-current");
+            if (h) seen.add([...h].map((r) => r.toString()).join(""));
+          }, 10);
+        });
+        await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+        await player()
+          .getByText(/AI cleanup unavailable/)
+          .waitFor({ timeout: 20_000 });
+        await until(
+          async () => (await playerPhase()) === "idle" || (await playerPhase()) === "playing",
+          "reading under way",
+          20_000,
+        );
+        const seen = await page.evaluate(() => [
+          ...(window as unknown as { __seen: Set<string> }).__seen,
+        ]);
+        expect(seen).toContain("Dr. Mara Lind kept the light at Cape Orrin for 31 years.");
+        expect(seen.some((text) => text.startsWith("She was, by all accounts"))).toBe(false);
+        expect((await other.calls()).map((c) => c.text)).toContain(
+          "Doctor Mara Lind kept the light at Cape Orrin for thirty-one years.",
+        );
+        await action({ type: "stop" });
+        await page.close();
+      }, 90_000);
+    });
   });
 });

@@ -3,6 +3,7 @@ import {
   segmentSentences,
   sha256Hex,
   splitIntoParts,
+  windowOf,
   type BlockInput,
   type SentenceInput,
 } from "@reedr/core";
@@ -24,12 +25,12 @@ export interface ReadingDocument {
   id: string;
   sentences: DocumentSentence[];
   /** Code and table blocks: which document sentences make each one up. */
-  blocks: { kind: "code" | "table"; sentences: number[] }[];
+  blocks: { kind: "code" | "table"; sentences: number[]; raw: string }[];
 }
 
 export function buildDocument(
   text: string,
-  blocks: { kind: "code" | "table"; start: number; end: number }[] = [],
+  blocks: { kind: "code" | "table"; start: number; end: number; raw: string }[] = [],
 ): ReadingDocument {
   const sentences: DocumentSentence[] = [];
   const blockSentences = blocks.map(() => [] as number[]);
@@ -46,7 +47,7 @@ export function buildDocument(
     id: sha256Hex(text).slice(0, 16),
     sentences,
     blocks: blocks
-      .map((b, n) => ({ kind: b.kind, sentences: blockSentences[n]! }))
+      .map((b, n) => ({ kind: b.kind, sentences: blockSentences[n]!, raw: b.raw }))
       .filter((b) => b.sentences.length > 0),
   };
 }
@@ -56,16 +57,21 @@ export function wireBlocks(doc: ReadingDocument, from: number): BlockInput[] {
   return doc.blocks
     .map((block) => ({
       kind: block.kind,
-      sentences: block.sentences
-        .filter((i) => i >= from)
-        .map((i) => ({ i, text: doc.sentences[i]!.text })),
+      sentences: block.sentences.filter((i) => i >= from).map((i) => ({ i, text: block.raw })),
     }))
     .filter((block) => block.sentences.length > 0);
 }
 
 /** The sentences from `from` on, in the protocol's shape, with long ones split into parts sharing an index. */
-export function wireSentences(doc: ReadingDocument, from: number): SentenceInput[] {
+export function wireSentences(
+  doc: ReadingDocument,
+  from: number,
+  options: { context?: boolean } = {},
+): SentenceInput[] {
+  // The AI cleanup works in fixed windows, so it needs the whole window the reading starts in. The earlier
+  // sentences of that window go along as context (the server does not speak them).
+  const first = options.context ? windowOf(from).start : from;
   return doc.sentences
-    .filter((s) => s.i >= from)
+    .filter((s) => s.i >= first)
     .flatMap((s) => splitIntoParts(s.text, MAX_PART_CHARS).map((text) => ({ i: s.i, text })));
 }
