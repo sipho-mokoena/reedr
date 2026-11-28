@@ -16,6 +16,12 @@ class FakePlatform implements Platform {
   tab: { tabId: number; message: ContentMessage }[] = [];
   calls: string[] = [];
   existing = false;
+  /** What the content script would extract from a tab. */
+  extraction: {
+    text: string;
+    blocks: { kind: "code" | "table"; start: number; end: number }[];
+  } | null = null;
+  extracted: { tabId: number; mode: string }[] = [];
   /** Simulates Chrome having closed the offscreen document behind our back. */
   gone = false;
 
@@ -32,6 +38,10 @@ class FakePlatform implements Platform {
     this.calls.push("ensureOffscreen");
     this.gone = false;
     return this.existing ? ("existing" as const) : ("created" as const);
+  }
+  async extract(tabId: number, mode: "auto" | "selection" | "page") {
+    this.extracted.push({ tabId, mode });
+    return this.extraction;
   }
   async hasOffscreen() {
     return !this.gone;
@@ -148,6 +158,73 @@ describe("Controller: reading a selection", () => {
       level: "notice",
       message: "There is nothing to read here.",
     });
+  });
+});
+
+describe("Controller: reading a tab through its content script", () => {
+  test("readTab extracts, freezes the result and starts reading it", async () => {
+    const platform = new FakePlatform();
+    platform.extraction = { text: "From the page. Second one.", blocks: [] };
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 4, mode: "auto" });
+    expect(platform.extracted).toEqual([{ tabId: 4, mode: "auto" }]);
+    expect(platform.calls).toEqual(["ensureOffscreen"]);
+    expect(platform.session.tabId).toBe(4);
+    expect(platform.session.document?.sentences.map((x) => x.text)).toEqual([
+      "From the page.",
+      "Second one.",
+    ]);
+  });
+
+  test("when there is nothing to read the user is told, and nothing starts", async () => {
+    const platform = new FakePlatform();
+    platform.extraction = null;
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 4, mode: "auto" });
+    expect(platform.calls).toEqual([]);
+    expect(platform.session.notice?.message).toMatch(/nothing to read/i);
+  });
+
+  test("code and table blocks are announced to the server with the sentences that make them up", async () => {
+    const platform = new FakePlatform();
+    const text = "Before it.\n\nThere is a code block here.\n\nAfter it.";
+    platform.extraction = { text, blocks: [{ kind: "code", start: 12, end: 39 }] };
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 1, mode: "page" });
+    await controller.report({ type: "ready" });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    expect(speakOf(platform)).toMatchObject({
+      message: {
+        blocks: [{ kind: "code", sentences: [{ i: 1, text: "There is a code block here." }] }],
+      },
+    });
+  });
+
+  test("jumpSource moves to the sentence that came from that point in the page", async () => {
+    const platform = new FakePlatform();
+    platform.extraction = { text: "One here. 🎉🎉. Three here. Four here.", blocks: [] };
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 1, mode: "page" });
+    await controller.report({ type: "ready" });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    platform.offscreen.length = 0;
+    await controller.action({ type: "jumpSource", source: 3 }); // segmenter sentence 3 is "Four here."
+    expect(platform.session.player.current).toBe(2);
+    expect(platform.offscreen).toContainEqual({
+      type: "send",
+      message: { type: "seek", job: "r1.0", i: 2 },
+    });
+  });
+
+  test("jumpSource onto a sentence that is not spoken (an emoji line) lands on the next spoken one", async () => {
+    const platform = new FakePlatform();
+    platform.extraction = { text: "One here. 🎉🎉. Three here. Four here.", blocks: [] };
+    const controller = new Controller(platform);
+    await controller.action({ type: "readTab", tabId: 1, mode: "page" });
+    await controller.report({ type: "ready" });
+    await controller.report({ type: "event", event: { type: "connected" } });
+    await controller.action({ type: "jumpSource", source: 1 });
+    expect(platform.session.player.current).toBe(1); // "Three here."
   });
 });
 

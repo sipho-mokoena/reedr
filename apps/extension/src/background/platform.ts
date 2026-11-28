@@ -1,4 +1,4 @@
-import type { ContentMessage, Envelope, OffscreenCommand } from "../lib/messages.ts";
+import type { ContentMessage, Envelope, Extracted, OffscreenCommand } from "../lib/messages.ts";
 import { loadSettings } from "../lib/settings.ts";
 import { emptySession, type Platform, type Session } from "./controller.ts";
 
@@ -15,6 +15,17 @@ export const chromePlatform: Platform = {
     await chrome.storage.session.set({ [SESSION_KEY]: session });
   },
   loadSettings,
+  async extract(tabId, mode) {
+    try {
+      const reply = (await chrome.tabs.sendMessage(tabId, {
+        target: "content",
+        message: { type: "extract", mode },
+      } satisfies Envelope)) as { extracted: Extracted | null } | undefined;
+      return reply?.extracted ?? null;
+    } catch {
+      return null; // no content script in that tab (a chrome:// page, or not loaded yet)
+    }
+  },
   async hasOffscreen() {
     const contexts = await chrome.runtime.getContexts({
       contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],

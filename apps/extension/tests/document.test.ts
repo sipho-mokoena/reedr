@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { buildDocument, wireSentences } from "../src/background/document.ts";
+import { buildDocument, wireBlocks, wireSentences } from "../src/background/document.ts";
 
 describe("buildDocument", () => {
   test("segments, cleans and renumbers", () => {
@@ -45,5 +45,28 @@ describe("wireSentences", () => {
     expect(wired.length).toBeGreaterThan(1);
     expect(new Set(wired.map((s) => s.i))).toEqual(new Set([0]));
     expect(wired.every((s) => s.text.length <= 300)).toBe(true);
+  });
+});
+
+describe("buildDocument with blocks", () => {
+  test("sentences inside a code or table block are recorded as that block", () => {
+    const text = "Before it.\n\nThere is a code block here.\n\nAfter it.";
+    const doc = buildDocument(text, [{ kind: "code", start: 12, end: 39 }]);
+    expect(doc.blocks).toEqual([{ kind: "code", sentences: [1] }]);
+  });
+
+  test("no blocks, no entries", () => {
+    expect(buildDocument("Just text.").blocks).toEqual([]);
+  });
+});
+
+describe("wireBlocks", () => {
+  test("gives the protocol shape, with the spoken text", () => {
+    const text = "Before it.\n\nThere is a table here.\n\nAfter it.";
+    const doc = buildDocument(text, [{ kind: "table", start: 12, end: 34 }]);
+    expect(wireBlocks(doc, 0)).toEqual([
+      { kind: "table", sentences: [{ i: 1, text: "There is a table here." }] },
+    ]);
+    expect(wireBlocks(doc, 2)).toEqual([]);
   });
 });

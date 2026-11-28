@@ -20,14 +20,27 @@ export type OffscreenReport =
   | { type: "event"; event: PlayerEvent };
 
 /** Service worker -> content script. */
+export interface Extracted {
+  kind: "selection" | "page";
+  text: string;
+  /** Code and table blocks, as offsets of their spoken placeholder line in `text`. */
+  blocks: { kind: "code" | "table"; start: number; end: number }[];
+}
+
 export type ContentMessage =
+  /** Ask the content script for the selection (or the readable page) and freeze it for highlighting. */
+  | { type: "extract"; mode: "auto" | "selection" | "page" }
   | { type: "highlight"; source: number }
   | { type: "clearHighlight" }
   | { type: "notice"; level: "notice" | "error"; message: string };
 
 /** Popup / floating player / content script -> service worker. */
 export type UiAction =
-  | { type: "read"; text: string; tabId: number | null }
+  | { type: "read"; text: string; tabId: number | null; blocks?: Extracted["blocks"] }
+  /** Read what is in a tab: its selection, else the page (what the context menu and shortcut do). */
+  | { type: "readTab"; tabId: number; mode: "auto" | "selection" | "page" }
+  /** Click-to-jump: the segmenter index (in the extracted text) of the sentence that was clicked. */
+  | { type: "jumpSource"; source: number }
   | { type: "pause" }
   | { type: "resume" }
   | { type: "stop" }
@@ -37,7 +50,11 @@ export type UiAction =
   | { type: "setSpeed"; rate: number };
 
 /** Every runtime message carries a `target` so each context ignores what is not for it. */
+/** Questions a context can ask the service worker (the answer comes back as the message response). */
+export type Query = { type: "tab" };
+
 export type Envelope =
+  | { target: "background"; query: Query }
   | { target: "offscreen"; command: OffscreenCommand }
   | { target: "background"; report: OffscreenReport }
   | { target: "background"; action: UiAction }

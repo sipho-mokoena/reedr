@@ -16,6 +16,8 @@ const meta = {
     speed: 1,
     aiCleanup: false,
     aiAvailable: true,
+    showWidget: true,
+    onShowWidget: noop,
     onRead: noop,
     onPause: noop,
     onResume: noop,

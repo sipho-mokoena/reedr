@@ -10,6 +10,14 @@ export default defineManifest({
   background: { service_worker: "src/background/index.ts", type: "module" },
   action: { default_title: "reedr", default_popup: "src/popup/index.html" },
   options_ui: { page: "src/options/index.html", open_in_tab: true },
+  content_scripts: [
+    {
+      matches: ["http://*/*", "https://*/*"],
+      // crxjs infers the entry points it knows about from the other fields; the content script is one more.
+      js: ["src/content/index.ts" as never],
+      run_at: "document_idle",
+    },
+  ],
   commands: {
     "read-selection": {
       suggested_key: { default: "Alt+Shift+R" },

@@ -9,6 +9,8 @@ export interface Settings {
   speed: number;
   /** "Clean up text with AI": off by default. */
   aiCleanup: boolean;
+  /** Show the small "Listen" button next to selected text on pages. */
+  showSelectionWidget: boolean;
   /** The device choice is remembered per server URL. */
   deviceByServer: Record<string, DeviceChoice>;
 }
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: "Diana",
   speed: 1,
   aiCleanup: false,
+  showSelectionWidget: true,
   deviceByServer: {},
 };
 

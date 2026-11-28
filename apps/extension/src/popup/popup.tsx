@@ -6,18 +6,7 @@ import { describePlayer } from "@/lib/view-model";
 
 async function readFromActiveTab(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) return;
-  const [result] = await chrome.scripting
-    .executeScript({
-      target: { tabId: tab.id, allFrames: true },
-      func: () => window.getSelection()?.toString() ?? "",
-    })
-    .catch(() => []);
-  await sendAction({
-    type: "read",
-    text: (result?.result as string | undefined) ?? "",
-    tabId: tab.id,
-  });
+  if (tab?.id !== undefined) await sendAction({ type: "readTab", tabId: tab.id, mode: "auto" });
 }
 
 export function Popup() {
@@ -54,6 +43,8 @@ export function Popup() {
           void update({ ...settings, speed });
           void sendAction({ type: "setSpeed", rate: speed });
         }}
+        showWidget={settings.showSelectionWidget}
+        onShowWidget={(showSelectionWidget) => void update({ ...settings, showSelectionWidget })}
         onAiCleanup={(aiCleanup) => void update({ ...settings, aiCleanup })}
         onOpenOptions={() => void chrome.runtime.openOptionsPage()}
       />

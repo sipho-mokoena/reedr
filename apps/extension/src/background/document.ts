@@ -3,6 +3,7 @@ import {
   segmentSentences,
   sha256Hex,
   splitIntoParts,
+  type BlockInput,
   type SentenceInput,
 } from "@reedr/core";
 
@@ -22,15 +23,44 @@ export interface DocumentSentence {
 export interface ReadingDocument {
   id: string;
   sentences: DocumentSentence[];
+  /** Code and table blocks: which document sentences make each one up. */
+  blocks: { kind: "code" | "table"; sentences: number[] }[];
 }
 
-export function buildDocument(text: string): ReadingDocument {
+export function buildDocument(
+  text: string,
+  blocks: { kind: "code" | "table"; start: number; end: number }[] = [],
+): ReadingDocument {
   const sentences: DocumentSentence[] = [];
+  const blockSentences = blocks.map(() => [] as number[]);
   for (const sentence of segmentSentences(text)) {
     const spoken = cleanSentence(sentence.text);
-    if (spoken) sentences.push({ i: sentences.length, text: spoken, source: sentence.index });
+    if (!spoken) continue;
+    const i = sentences.length;
+    sentences.push({ i, text: spoken, source: sentence.index });
+    blocks.forEach((block, b) => {
+      if (sentence.start >= block.start && sentence.end <= block.end) blockSentences[b]!.push(i);
+    });
   }
-  return { id: sha256Hex(text).slice(0, 16), sentences };
+  return {
+    id: sha256Hex(text).slice(0, 16),
+    sentences,
+    blocks: blocks
+      .map((b, n) => ({ kind: b.kind, sentences: blockSentences[n]! }))
+      .filter((b) => b.sentences.length > 0),
+  };
+}
+
+/** The blocks that still lie ahead (from `from` on), in the protocol's shape. */
+export function wireBlocks(doc: ReadingDocument, from: number): BlockInput[] {
+  return doc.blocks
+    .map((block) => ({
+      kind: block.kind,
+      sentences: block.sentences
+        .filter((i) => i >= from)
+        .map((i) => ({ i, text: doc.sentences[i]!.text })),
+    }))
+    .filter((block) => block.sentences.length > 0);
 }
 
 /** The sentences from `from` on, in the protocol's shape, with long ones split into parts sharing an index. */

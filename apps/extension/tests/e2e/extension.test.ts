@@ -5,7 +5,8 @@
  * Needs a Chromium build (Playwright's, found in ~/.cache/ms-playwright) and runs only with REEDR_E2E=1.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -208,4 +209,169 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
     expect((await session()).notice?.message).toMatch(/token/i);
     await action({ type: "stop" });
   }, 60_000);
+
+  describe("on a real web page", () => {
+    let site: Server;
+    let pageUrl: string;
+    let page: Page;
+    let pageTabId: number;
+
+    const highlighted = () =>
+      page.evaluate(() => {
+        const highlight = (
+          CSS as unknown as { highlights: Map<string, Iterable<Range>> }
+        ).highlights.get("reedr-current");
+        return highlight ? [...highlight].map((range) => range.toString()).join("") : null;
+      });
+    const playerPhase = async () => (await session()).player.phase;
+    const player = () => page.getByRole("region", { name: "reedr player" });
+
+    beforeAll(async () => {
+      site = createServer((_request, response) => {
+        response.setHeader("content-type", "text/html");
+        response.end(readFileSync(join(extensionRoot, "tests/fixtures/pages/article.html")));
+      });
+      await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+      pageUrl = `http://127.0.0.1:${(site.address() as { port: number }).port}/`;
+    });
+    afterAll(() => site?.close());
+    beforeAll(async () => {
+      await worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
+        serverUrl: server.url,
+        token: server.token,
+        voice: "Diana",
+        speed: 3,
+        aiCleanup: false,
+        showSelectionWidget: true,
+        deviceByServer: {},
+      });
+    });
+
+    async function openPage() {
+      page = await context.newPage();
+      await page.setViewportSize({ width: 900, height: 500 });
+      await page.goto(pageUrl);
+      await page.bringToFront();
+      pageTabId = (await worker.evaluate(
+        async () => (await chrome.tabs.query({ active: true })).at(0)?.id,
+      )) as number;
+      // The content script announces itself by mounting its host element.
+      await page.waitForFunction(() => document.getElementById("reedr-root") !== null);
+    }
+
+    test("selecting text shows a Listen button; pressing it reads the selection with a highlight that follows", async () => {
+      await openPage();
+      await page.getByText("Every evening she climbed 214 steps.").first().click({ clickCount: 3 });
+      const listen = page.getByRole("button", { name: "Listen to the selection" });
+      await listen.waitFor();
+      if (process.env.REEDR_SHOTS)
+        await page.screenshot({ path: join(process.env.REEDR_SHOTS, "widget.png") });
+      await listen.click();
+      await player().waitFor();
+      await until(
+        async () => (await highlighted()) === "Every evening she climbed 214 steps.",
+        "the first sentence to be highlighted",
+      );
+      if (process.env.REEDR_SHOTS)
+        await page.screenshot({ path: join(process.env.REEDR_SHOTS, "reading.png") });
+      await until(
+        async () => (await highlighted())?.includes("keeps me honest") ?? false,
+        "the highlight to move on",
+      );
+      await until(async () => (await playerPhase()) === "idle", "the selection to finish");
+      await player().waitFor({ state: "detached" });
+      expect(await highlighted()).toBeNull();
+      await page.close();
+    }, 60_000);
+
+    test("with nothing selected it reads the article, highlights each sentence, and the player steps back and forward", async () => {
+      await openPage();
+      await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+      await until(
+        async () =>
+          (await highlighted()) === "Dr. Mara Lind kept the light at Cape Orrin for 31 years.",
+        "the first sentence",
+      );
+      await player().getByRole("button", { name: "Pause" }).click();
+      await until(async () => (await playerPhase()) === "paused", "pause");
+      await player().getByRole("button", { name: "Next sentence" }).click();
+      await until(
+        async () => (await highlighted())?.startsWith("She was, by all accounts") ?? false,
+        "the next sentence",
+      );
+      await player().getByRole("button", { name: "Previous sentence" }).click();
+      await until(
+        async () => (await highlighted())?.startsWith("Dr. Mara Lind") ?? false,
+        "the previous sentence",
+      );
+      await player().getByRole("button", { name: "Resume" }).click();
+      await until(async () => (await playerPhase()) === "playing", "resume");
+      await action({ type: "stop" });
+      await until(async () => (await highlighted()) === null, "the highlight to clear");
+      await page.close();
+    }, 60_000);
+
+    test("clicking a sentence jumps to it", async () => {
+      await openPage();
+      await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+      await until(async () => (await highlighted()) !== null, "reading to start");
+      await player().getByRole("button", { name: "Pause" }).click();
+      // Click at the start of the paragraph, which is inside its first sentence.
+      await page.getByText("Storms were the hard part.").click({ position: { x: 12, y: 8 } });
+      await until(async () => (await highlighted()) === "Storms were the hard part.", "the jump");
+      await action({ type: "stop" });
+      await page.close();
+    }, 60_000);
+
+    test("the page is frozen when reading starts: text added afterwards is not read", async () => {
+      await openPage();
+      await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+      await until(async () => (await highlighted()) !== null, "reading to start");
+      await page.evaluate(() => {
+        const p = document.createElement("p");
+        p.textContent = "A late addition nobody asked for.";
+        document.querySelector("article")!.append(p);
+      });
+      await until(async () => (await playerPhase()) === "idle", "the reading to finish");
+      const spoken = (await server.calls()).map((c) => c.text);
+      expect(spoken).not.toContain("A late addition nobody asked for.");
+      expect(spoken).toContain(
+        "When she retired, the town gave her a brass telescope, a cake in the shape of the tower, and a standing invitation to climb the stairs whenever she wished.",
+      );
+      await page.close();
+    }, 60_000);
+
+    test("code and tables are spoken as one short line and highlighted as a whole block; the page scrolls to follow", async () => {
+      await openPage();
+      // Record every highlight the page shows (the line is short, so sample often).
+      await page.evaluate(() => {
+        const seen = new Set<string>();
+        (window as unknown as { __seen: Set<string> }).__seen = seen;
+        setInterval(() => {
+          const h = (CSS as unknown as { highlights: Map<string, Iterable<Range>> }).highlights.get(
+            "reedr-current",
+          );
+          if (h) seen.add([...h].map((r) => r.toString()).join(""));
+        }, 10);
+      });
+      await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+      await until(
+        async () => (await page.evaluate(() => window.scrollY)) > 100,
+        "the page to scroll along",
+      );
+      await until(async () => (await playerPhase()) === "idle", "the reading to finish");
+      const seen = await page.evaluate(() => [
+        ...(window as unknown as { __seen: Set<string> }).__seen,
+      ]);
+      expect(seen).toContain("lamp.on();\nlamp.rotate(30);");
+      expect(seen.some((text) => text.includes("Year") && text.includes("412"))).toBe(true);
+      const document_ = ((await session()) as unknown as { document: unknown }).document as {
+        sentences: { text: string }[];
+        blocks: { kind: string }[];
+      };
+      expect(document_.sentences.map((s) => s.text)).toContain("There is a code block here.");
+      expect(document_.blocks.map((b) => b.kind)).toEqual(["code", "table"]);
+      await page.close();
+    }, 90_000);
+  });
 });

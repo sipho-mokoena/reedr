@@ -1,7 +1,9 @@
 import type { Device, DeviceChoice } from "@reedr/core";
 import type { PlayerView } from "@/lib/view-model";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { AiCleanupToggle } from "./ai-cleanup-toggle";
 import { DeviceSelect } from "./device-select";
 import { NoticeAlert } from "./notice-alert";
@@ -20,6 +22,8 @@ export interface PopupViewProps extends Omit<PlayerControlsProps, "view"> {
   speed: number;
   aiCleanup: boolean;
   aiAvailable: boolean;
+  showWidget: boolean;
+  onShowWidget: (on: boolean) => void;
   onVoice: (voice: string) => void;
   onDevice: (device: DeviceChoice) => void;
   onSpeed: (speed: number) => void;
@@ -53,6 +57,14 @@ export function PopupView(props: PopupViewProps) {
           available={props.aiAvailable}
           onChange={props.onAiCleanup}
         />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="reedr-widget">Show button when selecting text</Label>
+          <Switch
+            id="reedr-widget"
+            checked={props.showWidget}
+            onCheckedChange={props.onShowWidget}
+          />
+        </div>
         <button
           type="button"
           className="text-left text-xs text-muted-foreground underline"

@@ -8,11 +8,12 @@ import {
 import { deviceFor, type Settings } from "../lib/settings.ts";
 import type {
   ContentMessage,
+  Extracted,
   OffscreenCommand,
   OffscreenReport,
   UiAction,
 } from "../lib/messages.ts";
-import { buildDocument, wireSentences, type ReadingDocument } from "./document.ts";
+import { buildDocument, wireBlocks, wireSentences, type ReadingDocument } from "./document.ts";
 
 /** Everything that must survive the service worker being killed. Persisted in chrome.storage.session. */
 export interface Session {
@@ -38,6 +39,11 @@ export interface Platform {
   loadSettings(): Promise<Settings>;
   /** Creates the offscreen document; "existing" if one was already there. */
   ensureOffscreen(): Promise<"created" | "existing">;
+  /** Asks a tab's content script for its selection or readable page (null if it has nothing or is not reachable). */
+  extract(
+    tabId: number,
+    mode: "auto" | "selection" | "page",
+  ): Promise<Pick<Extracted, "text" | "blocks"> | null>;
   /** Whether an offscreen document currently exists (Chrome may have closed ours without telling anyone). */
   hasOffscreen(): Promise<boolean>;
   closeOffscreen(): Promise<void>;
@@ -61,7 +67,16 @@ export class Controller {
       if (action.type !== "stop") await this.reconcile(session);
       switch (action.type) {
         case "read":
-          return this.startReading(session, action.text, action.tabId);
+          return this.startReading(session, action.text, action.tabId, action.blocks);
+        case "readTab": {
+          const extracted = await this.platform.extract(action.tabId, action.mode);
+          return this.startReading(session, extracted?.text ?? "", action.tabId, extracted?.blocks);
+        }
+        case "jumpSource": {
+          const sentences = session.document?.sentences ?? [];
+          const target = sentences.find((s) => s.source >= action.source);
+          return target ? this.dispatch(session, { type: "jump", i: target.i }) : undefined;
+        }
         case "pause":
           return this.dispatch(session, { type: "pause" });
         case "resume":
@@ -116,8 +131,13 @@ export class Controller {
       await this.dispatch(session, { type: "offscreenClosed" });
   }
 
-  private async startReading(session: Session, text: string, tabId: number | null): Promise<void> {
-    const document = buildDocument(text);
+  private async startReading(
+    session: Session,
+    text: string,
+    tabId: number | null,
+    blocks?: Extracted["blocks"],
+  ): Promise<void> {
+    const document = buildDocument(text, blocks);
     if (document.sentences.length === 0) {
       session.notice = { level: "notice", message: "There is nothing to read here." };
       return;
@@ -172,6 +192,9 @@ export class Controller {
             preprocess: settings.aiCleanup,
             from: command.from,
             sentences: wireSentences(document, command.from),
+            ...(wireBlocks(document, command.from).length > 0
+              ? { blocks: wireBlocks(document, command.from) }
+              : {}),
           },
         });
       }
