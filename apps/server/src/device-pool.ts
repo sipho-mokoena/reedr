@@ -73,6 +73,7 @@ export class DevicePool {
   }
 
   private async load(device: Device, lane: DeviceLane): Promise<TtsWorker> {
+    if (lane.worker && !lane.worker.alive) lane.worker = null; // it died; start a fresh one
     if (lane.worker) return lane.worker;
     lane.loading ??= this.backend.start(device).then((worker) => {
       lane.worker = worker;

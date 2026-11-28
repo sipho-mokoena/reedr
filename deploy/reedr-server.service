@@ -1,0 +1,13 @@
+# Not installed by default. To use it:
+#   cp deploy/reedr-server.service ~/.config/systemd/user/ && systemctl --user enable --now reedr-server
+[Unit]
+Description=reedr text-to-speech server
+After=network.target
+
+[Service]
+WorkingDirectory=%h/Workspace/sipho-mokoena/reedr/apps/server
+ExecStart=%h/.bun/bin/bun src/main.ts
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

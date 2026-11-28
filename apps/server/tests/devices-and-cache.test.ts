@@ -86,6 +86,17 @@ describe("audio cache", () => {
     expect((await server!.calls()).map((c) => c.device)).toEqual(["cpu", "gpu"]);
   });
 
+  test("with the cache switched off every request is generated", async () => {
+    await start({ cacheEnabled: false });
+    const client = await connect();
+    client.send(speak("a", ["No cache."]));
+    await client.waitFor(() => client.audio.length === 1);
+    client.send(speak("b", ["No cache."]));
+    await client.waitFor(() => client.audio.length === 2);
+    expect(await server!.calls()).toHaveLength(2);
+    expect(client.audio[1]!.wav).toEqual(client.audio[0]!.wav);
+  });
+
   test("a different voice is a different entry", async () => {
     await start();
     const client = await connect();

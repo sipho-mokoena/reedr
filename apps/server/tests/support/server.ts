@@ -11,6 +11,8 @@ export interface FakeBackendOptions {
   delayMs?: number;
   /** Texts for which the fake worker fails. */
   failOn?: string[];
+  /** Texts that kill the fake worker like a crashed process. */
+  crashOn?: string[];
   exact?: { cpu?: boolean; gpu?: boolean };
 }
 
@@ -19,6 +21,7 @@ export interface ServerOptions {
   lookahead?: number;
   idleUnloadMs?: number;
   cacheIncludeDevice?: boolean;
+  cacheEnabled?: boolean;
   /** Reuse a config directory (token + cache) across restarts. */
   configDir?: string;
 }
@@ -57,6 +60,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (options.lookahead !== undefined) env.REEDR_LOOKAHEAD = String(options.lookahead);
   if (options.idleUnloadMs !== undefined) env.REEDR_IDLE_UNLOAD_MS = String(options.idleUnloadMs);
   if (options.cacheIncludeDevice) env.REEDR_CACHE_INCLUDE_DEVICE = "1";
+  if (options.cacheEnabled === false) env.REEDR_CACHE = "off";
 
   const child: ChildProcess = spawn("bun", ["src/main.ts"], {
     cwd: serverRoot,

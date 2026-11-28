@@ -19,6 +19,7 @@ export function createApp(deps: AppDeps) {
   const pool = new DevicePool(deps.backend, config.idleUnloadMs);
   const synthesizer = new Synthesizer(probe, pool, new AudioCache(config.cacheDir), {
     cacheIncludeDevice: config.cacheIncludeDevice,
+    cacheEnabled: config.cacheEnabled,
   });
   const sessions = new WeakMap<object, Session>();
 

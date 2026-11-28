@@ -12,6 +12,8 @@ export interface FakeOptions {
   devices?: Device[];
   delayMs?: number;
   failOn?: string[];
+  /** Texts that kill the worker (as a crashed process would). */
+  crashOn?: string[];
   exact?: Partial<Record<Device, boolean>>;
 }
 
@@ -56,13 +58,19 @@ export class FakeBackend implements TtsBackend {
 
   async start(device: Device): Promise<TtsWorker> {
     this.loaded.add(device);
-    return {
+    const worker = {
+      alive: true,
       exact: this.options.exact?.[device] ?? true,
-      generate: (request, signal) => this.generate(device, request, signal),
+      generate: (request: GenerateRequest, signal: AbortSignal) =>
+        this.generate(device, request, signal).catch((error: Error) => {
+          if (this.options.crashOn?.includes(request.text)) worker.alive = false;
+          throw error;
+        }),
       close: async () => {
         this.loaded.delete(device);
       },
     };
+    return worker;
   }
 
   private async generate(
@@ -93,7 +101,10 @@ export class FakeBackend implements TtsBackend {
           { once: true },
         );
       });
-      if (this.options.failOn?.includes(request.text))
+      if (
+        this.options.failOn?.includes(request.text) ||
+        this.options.crashOn?.includes(request.text)
+      )
         throw new Error(`fake failure for "${request.text}"`);
       const wav = fakeWav(request);
       record("ok");

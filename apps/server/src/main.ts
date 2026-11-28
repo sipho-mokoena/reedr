@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { loadConfig } from "./config.ts";
 import { createApp, type AppDeps } from "./app.ts";
 import type { TtsBackend } from "./ports.ts";
@@ -14,7 +15,14 @@ async function chooseBackend(): Promise<{ backend: TtsBackend; debug?: AppDeps["
       },
     };
   }
-  throw new Error("the Python backend is not wired yet");
+  const { PythonBackend } = await import("./python-backend.ts");
+  const cwd = join(import.meta.dir, "../../../workers/kitten");
+  return {
+    backend: new PythonBackend({
+      cwd,
+      python: process.env.REEDR_PYTHON ?? join(cwd, ".venv/bin/python"),
+    }),
+  };
 }
 
 const config = loadConfig();

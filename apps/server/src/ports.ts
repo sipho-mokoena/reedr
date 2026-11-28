@@ -15,6 +15,8 @@ export interface WorkerAudio {
 /** One loaded model on one device. Generates one thing at a time; the pool serialises calls. */
 export interface TtsWorker {
   /** Whether this device gave bit-identical audio for a seed when it was checked at load. */
+  /** False once the process behind it has died; the pool then starts a fresh one. */
+  readonly alive: boolean;
   readonly exact: boolean;
   readonly exactNote?: string;
   /** Rejects with an AbortError when `signal` aborts, after telling the worker to stop between chunks. */

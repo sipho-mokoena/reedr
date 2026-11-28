@@ -1,29 +1,73 @@
-# Vite+ Monorepo Starter
+# reedr
 
-A starter for creating a Vite+ monorepo.
+A Chrome extension that reads web pages aloud, with speech from a self-hosted
+[KittenTTS 2](https://github.com/KittenML/KittenTTS) server that can run locally or on another machine.
 
-## Development
-
-- Check everything is ready:
-
-```bash
-vp run ready
+```
+apps/extension   Chrome MV3 extension (React + shadcn/ui)
+apps/server      Elysia WebSocket server (Bun)
+workers/kitten   Python worker: generates audio, nothing else
+packages/core    Pure TypeScript shared by all of them
+docs/            ADRs (docs/adr), protocol, determinism evidence
 ```
 
-- Run the tests:
+## Setup
 
-```bash
-vp run -r test
+Requirements: Vite+ (`vp`), Bun, uv, Node 22+, and for the GPU an NVIDIA driver.
+
+```sh
+vp install                              # JS dependencies
+cd workers/kitten && uv sync            # Python env with CUDA torch (also runs on CPU)
 ```
 
-- Build the monorepo:
+`uv sync` creates `workers/kitten/.venv` from `uv.lock` (torch 2.11.0+cu130). The model
+(`KittenML/kitten-tts-2-mini`, pinned in `pins.json`) downloads on first use into `~/.local/share/reedr/hf`.
 
-```bash
-vp run -r build
+## Running the server
+
+```sh
+cd apps/server && bun src/main.ts       # listens on 127.0.0.1:18026 only
 ```
 
-- Run the development server:
+On first start it writes `.reedr/config.json` (gitignored) containing a random token. Put that token and the
+server URL into the extension's options page. Workers load on first use per device and unload after 10 idle minutes.
 
-```bash
-vp run dev
+Environment: `REEDR_PORT`, `REEDR_CONFIG_DIR`, `REEDR_LOOKAHEAD` (sentences ahead of the last played, default 4),
+`REEDR_IDLE_UNLOAD_MS`, `REEDR_CACHE=off`, `REEDR_CACHE_INCLUDE_DEVICE=1`, `REEDR_PYTHON`.
+
+Try it from the terminal (prints a sha256 and generation time per sentence):
+
+```sh
+bun apps/server/src/cli/client.ts --device cpu
+bun apps/server/src/cli/client.ts --device gpu
 ```
+
+## Tests
+
+```sh
+vp test run                               # TypeScript: core, server, extension
+vp check                                  # format, lint, types
+cd workers/kitten && .venv/bin/python -m pytest -m "not model"   # fast worker tests
+cd workers/kitten && .venv/bin/python -m pytest -m model         # real model, CPU and GPU (slow)
+cd apps/server && REEDR_REAL=1 vp test run real-stack            # Elysia + real worker
+```
+
+## Protocol and worker
+
+- WebSocket protocol v1: see `packages/core/src/protocol.ts`.
+- Worker stdio framing: `docs/worker-protocol.md`.
+- Why the seeding and caching work the way they do: `docs/adr/0002`, `docs/adr/0003`.
+
+## Remote access over Tailscale (documented only; nothing here runs it)
+
+The server only ever listens on `127.0.0.1`. To reach it from another machine, expose it with Tailscale
+on the machine that runs the server:
+
+```sh
+tailscale serve --bg --https=443 http://127.0.0.1:18026
+```
+
+The extension then connects to `wss://<machine>.ts.net/ws` with the same token. Do not use `tailscale funnel`;
+the token is the only authentication and the endpoint should stay inside your tailnet.
+
+A systemd user unit is provided at `deploy/reedr-server.service`. It is **not installed or enabled** by this repo.

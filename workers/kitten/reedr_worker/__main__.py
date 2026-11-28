@@ -18,10 +18,9 @@ def main() -> None:
     sys.stdout = sys.stderr
 
     if args.command == "probe":
-        import torch
+        from .probe import probe
 
-        devices = ["cpu"] + (["gpu"] if torch.cuda.is_available() else [])
-        frames_out.write(json.dumps({"devices": devices, "torch": torch.__version__}).encode() + b"\n")
+        frames_out.write(json.dumps(probe()).encode() + b"\n")
         frames_out.flush()
         return
 

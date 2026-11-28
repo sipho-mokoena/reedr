@@ -6,6 +6,7 @@ import type { SynthesizedPart } from "./job.ts";
 
 export interface SynthesizerOptions {
   cacheIncludeDevice: boolean;
+  cacheEnabled: boolean;
 }
 
 /** Text in, audio out: the cache first, then the device's queue. The device never changes the seed. */
@@ -30,12 +31,12 @@ export class Synthesizer {
       engineId: this.probe.engineId,
       device: this.options.cacheIncludeDevice ? device : undefined,
     });
-    const cached = await this.cache.get(key);
+    const cached = this.options.cacheEnabled ? await this.cache.get(key) : null;
     if (cached) return cached;
     const audio = await this.pool.run(device, signal, (worker) =>
       worker.generate({ text, voice, seed }, signal),
     );
-    await this.cache.put(key, { wav: audio.wav, ms: audio.ms });
+    if (this.options.cacheEnabled) await this.cache.put(key, { wav: audio.wav, ms: audio.ms });
     return { wav: audio.wav, ms: audio.ms };
   }
 }

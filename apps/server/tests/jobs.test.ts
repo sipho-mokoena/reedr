@@ -93,6 +93,16 @@ describe("speaking", () => {
     expect(client.audioIndexes()).toEqual([0, 2]);
   });
 
+  test("a crashed worker is replaced and the job carries on", async () => {
+    const { client, server } = await start({ fake: { crashOn: ["Sentence number 1."] } });
+    client.send(speak("j1", sentences(3)));
+    await client.waitFor(
+      () => client.audio.length === 2 && client.messages.some((m) => m.type === "error"),
+    );
+    expect(client.audioIndexes()).toEqual([0, 2]);
+    expect((await server.state()).loaded).toEqual(["cpu"]);
+  });
+
   test("parts of a long sentence share an index; `last` marks the final part", async () => {
     const { client } = await start();
     client.send(
