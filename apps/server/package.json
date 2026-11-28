@@ -1,0 +1,23 @@
+{
+  "name": "@reedr/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Elysia WebSocket server: auth, job queue per device, lookahead, caches, optional LLM cleanup.",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "dev": "bun --watch src/main.ts",
+    "test": "vp test run",
+    "client": "bun src/cli/client.ts"
+  },
+  "dependencies": {
+    "@reedr/core": "workspace:*",
+    "elysia": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
