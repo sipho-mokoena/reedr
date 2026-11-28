@@ -4,8 +4,9 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "@reedr/core";
-import { deriveSeed, type Device } from "@reedr/core";
+import type { Device } from "@reedr/core";
 import type { DevicePool } from "./device-pool.ts";
+import type { Synthesizer } from "./synthesizer.ts";
 import { Job } from "./job.ts";
 import type { BackendProbe } from "./ports.ts";
 import type { ServerConfig } from "./config.ts";
@@ -20,6 +21,7 @@ export interface SessionDeps {
   config: ServerConfig;
   probe: BackendProbe;
   pool: DevicePool;
+  synthesizer: Synthesizer;
   transport: Transport;
 }
 
@@ -101,7 +103,7 @@ export class Session {
   }
 
   private speak(message: Extract<ClientMessage, { type: "speak" }>): void {
-    const { probe, pool, config, transport } = this.deps;
+    const { probe, synthesizer, config, transport } = this.deps;
     this.jobs.get(message.job)?.cancel();
     this.jobs.delete(message.job);
     if (!probe.voices.includes(message.voice)) {
@@ -117,12 +119,7 @@ export class Session {
     const job = new Job(
       message.job,
       {
-        synthesize: (text, signal) => {
-          const seed = deriveSeed(text, voice, probe.revision);
-          return pool.run(device, signal, (worker) =>
-            worker.generate({ text, voice, seed }, signal),
-          );
-        },
+        synthesize: (text, signal) => synthesizer.synthesize({ text, voice, device }, signal),
         send: (m) => {
           if (!this.closed) transport.send(m);
         },

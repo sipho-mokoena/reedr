@@ -32,7 +32,8 @@ export interface RunningServer {
   calls(): Promise<WorkerCall[]>;
   /** Which devices currently have a loaded worker, and the peak concurrency per device. */
   state(): Promise<{ loaded: string[]; maxConcurrent: Record<string, number> }>;
-  stop(): Promise<void>;
+  /** Stop the process. Keeps the config directory when `keepConfig` is set, so a restart can reuse it. */
+  stop(options?: { keepConfig?: boolean }): Promise<void>;
 }
 
 export interface WorkerCall {
@@ -97,10 +98,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     configDir,
     calls: async () => (await getJson("/__test/calls")) as WorkerCall[],
     state: async () => (await getJson("/__test/state")) as never,
-    async stop() {
+    async stop(stopOptions) {
       child.kill("SIGTERM");
       await new Promise((resolve) => child.once("exit", resolve));
-      if (ownsDir) rmSync(configDir, { recursive: true, force: true });
+      if (ownsDir && !stopOptions?.keepConfig) rmSync(configDir, { recursive: true, force: true });
     },
   };
 }

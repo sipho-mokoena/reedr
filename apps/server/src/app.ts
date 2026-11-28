@@ -2,7 +2,9 @@ import { Elysia } from "elysia";
 import type { ServerConfig } from "./config.ts";
 import { DevicePool } from "./device-pool.ts";
 import type { BackendProbe, TtsBackend } from "./ports.ts";
+import { AudioCache } from "./audio-cache.ts";
 import { Session } from "./session.ts";
+import { Synthesizer } from "./synthesizer.ts";
 
 export interface AppDeps {
   config: ServerConfig;
@@ -15,6 +17,9 @@ export interface AppDeps {
 export function createApp(deps: AppDeps) {
   const { config, probe } = deps;
   const pool = new DevicePool(deps.backend, config.idleUnloadMs);
+  const synthesizer = new Synthesizer(probe, pool, new AudioCache(config.cacheDir), {
+    cacheIncludeDevice: config.cacheIncludeDevice,
+  });
   const sessions = new WeakMap<object, Session>();
 
   const app = new Elysia()
@@ -33,6 +38,7 @@ export function createApp(deps: AppDeps) {
             config,
             probe,
             pool,
+            synthesizer,
             transport: {
               send: (message) => void ws.send(JSON.stringify(message)),
               sendBinary: (data) => void ws.raw.send(data),
