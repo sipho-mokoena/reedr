@@ -1,8 +1,23 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  fmt: {},
+  // Generated shadcn/ui files stay exactly as the CLI wrote them.
+  fmt: {
+    ignorePatterns: [
+      "apps/extension/src/components/ui/**",
+      "apps/extension/src/lib/utils.ts",
+      "apps/extension/src/styles.css",
+      "**/dist/**",
+      "**/storybook-static/**",
+    ],
+  },
   lint: {
+    ignorePatterns: [
+      "apps/extension/src/components/ui/**",
+      "apps/extension/src/lib/utils.ts",
+      "**/dist/**",
+      "**/storybook-static/**",
+    ],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },
