@@ -1,0 +1,18 @@
+{
+  "name": "@reedr/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure, deterministic TypeScript shared by the server, the extension and the tests.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

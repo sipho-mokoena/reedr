@@ -1,0 +1,35 @@
+[project]
+name = "reedr-kitten-worker"
+version = "0.1.0"
+description = "reedr KittenTTS 2 worker: generates audio, nothing else."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "kittenml==0.9.8",
+  "torch==2.11.0",
+  "torchaudio==2.11.0",
+  "soundfile",
+  "numpy",
+  "en-core-web-sm",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+# The CUDA build of torch also runs on the CPU, so one environment serves both devices.
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchaudio = { index = "pytorch-cu130" }
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "model: loads the real KittenTTS model (slow; deselect with -m 'not model')",
+  "gpu: needs a CUDA device",
+]
