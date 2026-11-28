@@ -50,7 +50,11 @@ export function deviceFor(settings: Settings, serverUrl: string): DeviceChoice {
   return settings.deviceByServer[serverUrl] ?? "auto";
 }
 
-export function rememberDevice(settings: Settings, serverUrl: string, device: DeviceChoice): Settings {
+export function rememberDevice(
+  settings: Settings,
+  serverUrl: string,
+  device: DeviceChoice,
+): Settings {
   return { ...settings, deviceByServer: { ...settings.deviceByServer, [serverUrl]: device } };
 }
 

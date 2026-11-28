@@ -13,7 +13,11 @@ export type OffscreenCommand =
   | { type: "disconnect" };
 
 /** Offscreen document -> service worker. */
-export type OffscreenReport = { type: "ready" } | { type: "event"; event: PlayerEvent };
+export type OffscreenReport =
+  | { type: "ready" }
+  /** The document is going away (best effort: Chrome does not always deliver this). */
+  | { type: "closed" }
+  | { type: "event"; event: PlayerEvent };
 
 /** Service worker -> content script. */
 export type ContentMessage =

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import { DEFAULT_SETTINGS, normalizeServerUrl, rememberDevice, deviceFor } from "../src/lib/settings.ts";
+import {
+  DEFAULT_SETTINGS,
+  normalizeServerUrl,
+  rememberDevice,
+  deviceFor,
+} from "../src/lib/settings.ts";
 
 describe("normalizeServerUrl", () => {
   test.each([

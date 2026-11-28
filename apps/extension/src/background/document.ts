@@ -1,4 +1,10 @@
-import { cleanSentence, segmentSentences, sha256Hex, splitIntoParts, type SentenceInput } from "@reedr/core";
+import {
+  cleanSentence,
+  segmentSentences,
+  sha256Hex,
+  splitIntoParts,
+  type SentenceInput,
+} from "@reedr/core";
 
 /** Longest piece sent to the synthesiser as one part. */
 export const MAX_PART_CHARS = 300;

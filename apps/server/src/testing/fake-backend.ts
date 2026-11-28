@@ -108,7 +108,11 @@ export class FakeBackend implements TtsBackend {
         throw new Error(`fake failure for "${request.text}"`);
       const wav = fakeWav(request);
       record("ok");
-      return { wav, ms: 100 * request.text.split(/\s+/).length, sha256: sha256Hex(String(wav)) };
+      return {
+        wav,
+        ms: 100 * Math.max(1, request.text.split(/\s+/).length),
+        sha256: sha256Hex(new TextDecoder("latin1").decode(wav)),
+      };
     } catch (error) {
       record((error as Error).name === "AbortError" ? "cancelled" : "error");
       throw error;
@@ -118,13 +122,34 @@ export class FakeBackend implements TtsBackend {
   }
 }
 
-/** A tiny valid-looking WAV whose payload encodes the request, so equal requests give equal bytes. */
+/** Samples per word of fake speech: 100 ms at 24 kHz. */
+const SAMPLES_PER_WORD = 2400;
+
+/**
+ * A real, decodable WAV (mono, 16-bit, 24 kHz): quiet noise seeded by the request, 100 ms per word.
+ * Equal requests give equal bytes, so tests can compare audio the way they would compare the real thing.
+ */
 export function fakeWav(request: GenerateRequest): Uint8Array {
-  const payload = new TextEncoder().encode(`${request.seed}|${request.voice}|${request.text}`);
-  const out = new Uint8Array(44 + payload.length);
-  out.set(new TextEncoder().encode("RIFF"), 0);
-  new DataView(out.buffer).setUint32(4, 36 + payload.length, true);
-  out.set(new TextEncoder().encode("WAVEfmt "), 8);
-  out.set(payload, 44);
+  const samples = SAMPLES_PER_WORD * Math.max(1, request.text.split(/\s+/).length);
+  const out = new Uint8Array(44 + samples * 2);
+  const view = new DataView(out.buffer);
+  const ascii = (offset: number, text: string) => out.set(new TextEncoder().encode(text), offset);
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  ascii(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, 24000, true);
+  view.setUint32(28, 48000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, samples * 2, true);
+  let state = (request.seed ^ 0x9e3779b9) >>> 0;
+  for (let i = 0; i < samples; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0; // a small LCG: deterministic, no Math.random
+    view.setInt16(44 + i * 2, ((state >>> 16) & 0xff) - 128, true);
+  }
   return out;
 }

@@ -6,7 +6,12 @@ import {
   type PlayerState,
 } from "@reedr/core";
 import { deviceFor, type Settings } from "../lib/settings.ts";
-import type { ContentMessage, OffscreenCommand, OffscreenReport, UiAction } from "../lib/messages.ts";
+import type {
+  ContentMessage,
+  OffscreenCommand,
+  OffscreenReport,
+  UiAction,
+} from "../lib/messages.ts";
 import { buildDocument, wireSentences, type ReadingDocument } from "./document.ts";
 
 /** Everything that must survive the service worker being killed. Persisted in chrome.storage.session. */
@@ -33,6 +38,8 @@ export interface Platform {
   loadSettings(): Promise<Settings>;
   /** Creates the offscreen document; "existing" if one was already there. */
   ensureOffscreen(): Promise<"created" | "existing">;
+  /** Whether an offscreen document currently exists (Chrome may have closed ours without telling anyone). */
+  hasOffscreen(): Promise<boolean>;
   closeOffscreen(): Promise<void>;
   toOffscreen(command: OffscreenCommand): Promise<void>;
   toTab(tabId: number, message: ContentMessage): Promise<void>;
@@ -51,6 +58,7 @@ export class Controller {
   /** A user action from the popup, the page or a keyboard shortcut. */
   action(action: UiAction): Promise<void> {
     return this.enqueue(async (session) => {
+      if (action.type !== "stop") await this.reconcile(session);
       switch (action.type) {
         case "read":
           return this.startReading(session, action.text, action.tabId);
@@ -75,7 +83,14 @@ export class Controller {
   /** A report from the offscreen document. */
   report(report: OffscreenReport): Promise<void> {
     return this.enqueue((session) =>
-      this.dispatch(session, report.type === "ready" ? { type: "offscreenReady" } : report.event),
+      this.dispatch(
+        session,
+        report.type === "ready"
+          ? { type: "offscreenReady" }
+          : report.type === "closed"
+            ? { type: "offscreenClosed" }
+            : report.event,
+      ),
     );
   }
 
@@ -88,6 +103,17 @@ export class Controller {
     // Keep the chain alive after a failure; the caller still sees the rejection.
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Chrome closes an AUDIO_PLAYBACK offscreen document after about 30 seconds of silence, and does not
+   * reliably say so. Before acting, check the document the state believes in is still there.
+   */
+  private async reconcile(session: Session): Promise<void> {
+    const { player } = session;
+    if (player.phase === "idle" || player.offscreen !== "open") return;
+    if (!(await this.platform.hasOffscreen()))
+      await this.dispatch(session, { type: "offscreenClosed" });
   }
 
   private async startReading(session: Session, text: string, tabId: number | null): Promise<void> {
@@ -125,7 +151,12 @@ export class Controller {
         return platform.closeOffscreen();
       case "connect": {
         const settings = await platform.loadSettings();
-        return platform.toOffscreen({ type: "connect", url: settings.serverUrl, token: settings.token });
+        await platform.toOffscreen({ type: "setSpeed", rate: settings.speed });
+        return platform.toOffscreen({
+          type: "connect",
+          url: settings.serverUrl,
+          token: settings.token,
+        });
       }
       case "speak": {
         const settings = await platform.loadSettings();
@@ -163,12 +194,17 @@ export class Controller {
         return;
       }
       case "clearHighlight":
-        if (session.tabId !== null) return platform.toTab(session.tabId, { type: "clearHighlight" });
+        if (session.tabId !== null)
+          return platform.toTab(session.tabId, { type: "clearHighlight" });
         return;
       case "surface":
         session.notice = { level: command.level, message: command.message };
         if (session.tabId !== null) {
-          return platform.toTab(session.tabId, { type: "notice", level: command.level, message: command.message });
+          return platform.toTab(session.tabId, {
+            type: "notice",
+            level: command.level,
+            message: command.message,
+          });
         }
         return;
     }
