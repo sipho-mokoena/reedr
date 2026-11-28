@@ -126,7 +126,9 @@ class PythonWorker implements TtsWorker {
         pending.reject(abortError());
         break;
       default:
-        pending.reject(new Error(String(header.message ?? "worker error")));
+        pending.reject(
+          new Error(typeof header.message === "string" ? header.message : "worker error"),
+        );
     }
   }
 
