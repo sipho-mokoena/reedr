@@ -33,3 +33,4 @@ markers = [
   "model: loads the real KittenTTS model (slow; deselect with -m 'not model')",
   "gpu: needs a CUDA device",
 ]
+pythonpath = ["."]
