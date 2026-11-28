@@ -15,6 +15,8 @@ export default defineConfig({
     ignorePatterns: [
       "apps/extension/src/components/ui/**",
       "apps/extension/src/lib/utils.ts",
+      // tsc (the extension's build step) type-checks this one; the linter cannot see the CSS module.
+      "apps/extension/.storybook/preview.ts",
       "**/dist/**",
       "**/storybook-static/**",
     ],

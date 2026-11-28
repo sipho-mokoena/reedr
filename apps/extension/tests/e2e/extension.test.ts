@@ -98,6 +98,49 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
     rmSync(profile, { recursive: true, force: true });
   });
 
+  test("the options page saves the server settings and tests the connection", async () => {
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+    await options.getByLabel("Server address").fill(server.url);
+    await options.getByLabel("Token").fill("wrong-token");
+    await options.getByRole("button", { name: "Test connection" }).click();
+    await options.getByText("The server rejected the token.").waitFor();
+    await options.getByLabel("Token").fill(server.token);
+    await options.getByRole("button", { name: "Test connection" }).click();
+    await options.getByText(/Connected to kitten-tts-2-mini/).waitFor();
+    await options.getByRole("button", { name: "Save" }).click();
+    await options.getByText("Saved").waitFor();
+    const stored = await worker.evaluate(
+      async () => (await chrome.storage.local.get("settings")).settings,
+    );
+    expect(stored).toMatchObject({ serverUrl: server.url, token: server.token });
+    if (process.env.REEDR_SHOTS)
+      await options.screenshot({ path: join(process.env.REEDR_SHOTS, "options.png") });
+    await options.close();
+    // later tests use a fast speed so the fake audio finishes quickly
+    await worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
+      serverUrl: server.url,
+      token: server.token,
+      voice: "Diana",
+      speed: 3,
+      aiCleanup: false,
+      deviceByServer: {},
+    });
+  }, 60_000);
+
+  test("the popup shows the player and what the server offers", async () => {
+    const popup = await context.newPage();
+    await popup.setViewportSize({ width: 340, height: 640 });
+    await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+    await popup.getByText("Ready").first().waitFor();
+    await popup.getByRole("button", { name: "Read aloud" }).waitFor();
+    await popup.getByText("Clean up text with AI").waitFor();
+    await popup.getByText("AI cleanup unavailable on this server.").waitFor(); // the fake server has no LLM
+    if (process.env.REEDR_SHOTS)
+      await popup.screenshot({ path: join(process.env.REEDR_SHOTS, "popup.png") });
+    await popup.close();
+  }, 60_000);
+
   test("reads a selection to the end and tidies up", async () => {
     await action({
       type: "read",

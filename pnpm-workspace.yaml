@@ -18,3 +18,7 @@ catalog:
   vite-plus: 1.7.0
 overrides:
   vite@*: "catalog:"
+
+# esbuild's postinstall only fetches a platform binary that Storybook's builder needs.
+allowBuilds:
+  esbuild: true

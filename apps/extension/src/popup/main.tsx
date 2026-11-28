@@ -1,2 +1,5 @@
 import { createRoot } from "react-dom/client";
-createRoot(document.getElementById("root")!).render(<p>reedr</p>);
+import "@/styles.css";
+import { Popup } from "./popup";
+
+createRoot(document.getElementById("root")!).render(<Popup />);

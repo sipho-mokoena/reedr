@@ -1,2 +1,5 @@
 import { createRoot } from "react-dom/client";
-createRoot(document.getElementById("root")!).render(<p>options</p>);
+import "@/styles.css";
+import { Options } from "./options";
+
+createRoot(document.getElementById("root")!).render(<Options />);

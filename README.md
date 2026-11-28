@@ -42,6 +42,23 @@ bun apps/server/src/cli/client.ts --device cpu
 bun apps/server/src/cli/client.ts --device gpu
 ```
 
+## Loading the extension in Chrome
+
+```sh
+vp run -r build                          # builds apps/extension/dist
+```
+
+1. Open `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and select `apps/extension/dist`.
+2. Open the extension's **Options** page, enter the server address (`127.0.0.1:18026` locally) and the token from
+   `.reedr/config.json`, press **Test connection**, then **Save**.
+3. Select some text on a page and use **right-click → Read aloud**, the toolbar popup, or the shortcut
+   (Alt+Shift+R; Alt+Shift+P pauses/resumes, Alt+Shift+S stops; rebind at `chrome://extensions/shortcuts`).
+
+Chrome closes the offscreen audio document after about 30 seconds of silence. reedr notices, recreates it,
+reconnects and carries on from the current sentence when you resume.
+
+Component stories: `cd apps/extension && npx storybook dev -p 6006` (or `npx storybook build`).
+
 ## Tests
 
 ```sh
@@ -50,6 +67,7 @@ vp check                                  # format, lint, types
 cd workers/kitten && .venv/bin/python -m pytest -m "not model"   # fast worker tests
 cd workers/kitten && .venv/bin/python -m pytest -m model         # real model, CPU and GPU (slow)
 cd apps/server && REEDR_REAL=1 vp test run real-stack            # Elysia + real worker
+cd apps/extension && REEDR_E2E=1 vp test run e2e                 # built extension in real Chromium (fake worker)
 ```
 
 ## Protocol and worker
