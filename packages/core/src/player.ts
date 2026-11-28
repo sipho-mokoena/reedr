@@ -40,6 +40,8 @@ export type PlayerEvent =
   | { type: "jump"; i: number }
   | { type: "next" }
   | { type: "prev" }
+  /** A setting that changes the audio (voice, device, AI cleanup) changed: carry on from here with the new one. */
+  | { type: "restart" }
   | { type: "offscreenReady" }
   | { type: "offscreenClosed" }
   | { type: "connected" }
@@ -242,6 +244,23 @@ export function reducePlayer(state: PlayerState, event: PlayerEvent): PlayerResu
       return result(active(state) ? seekTo(state, state.current + 1, commands) : state);
     case "prev":
       return result(active(state) ? seekTo(state, state.current - 1, commands) : state);
+
+    case "restart": {
+      if (!active(state)) return result(state);
+      commands.push({ type: "stopAudio" });
+      for (const held of state.buffered) commands.push({ type: "dropAudio", i: held });
+      if (state.jobStarted) commands.push({ type: "cancel", job: jobId(state) });
+      const s: PlayerState = {
+        ...state,
+        buffered: [],
+        skipped: [],
+        midSentence: false,
+        jobStarted: false,
+        attempt: state.jobStarted ? state.attempt + 1 : state.attempt,
+        phase: state.phase === "paused" ? "paused" : "buffering",
+      };
+      return result(proceed(s, commands));
+    }
 
     case "offscreenReady":
       if (!active(state)) return result(state);

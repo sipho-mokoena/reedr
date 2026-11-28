@@ -482,6 +482,58 @@ describe("stopping", () => {
   });
 });
 
+describe("restarting after a settings change (voice, device, AI cleanup)", () => {
+  const playing = [
+    ...started,
+    audio("r1.0", 0),
+    audio("r1.0", 1),
+    audio("r1.0", 2),
+    { type: "sentenceStarted", i: 0 } as PlayerEvent,
+    { type: "sentenceEnded", i: 0 } as PlayerEvent,
+    { type: "sentenceStarted", i: 1 } as PlayerEvent,
+  ];
+
+  test("drops what was buffered, cancels the job and speaks again from the current sentence", () => {
+    const { log, state } = replay([...playing, { type: "restart" }]);
+    expect(log.at(-1)!.commands).toEqual([
+      { type: "stopAudio" },
+      { type: "dropAudio", i: 1 },
+      { type: "dropAudio", i: 2 },
+      { type: "cancel", job: "r1.0" },
+      { type: "speak", job: "r1.1", from: 1 },
+    ]);
+    expect(state).toMatchObject({ phase: "buffering", current: 1, buffered: [], jobStarted: true });
+  });
+
+  test("the new job's audio is accepted and the old job's is not", () => {
+    const base = replay([...playing, { type: "restart" }]).state;
+    expect(replay([audio("r1.0", 2)], base).state.buffered).toEqual([]);
+    const fresh = replay([audio("r1.1", 1)], base);
+    expect(fresh.commands).toEqual([{ type: "startSentence", i: 1 }]);
+  });
+
+  test("while paused it only cancels; the new job starts when the user resumes", () => {
+    const paused = replay([...playing, { type: "pause" }, { type: "restart" }]);
+    expect(paused.state.phase).toBe("paused");
+    expect(types(paused.log.at(-1)!.commands)).not.toContain("speak");
+    const resumed = replay([{ type: "resume" }], paused.state);
+    expect(resumed.commands).toContainEqual({ type: "speak", job: "r1.1", from: 1 });
+  });
+
+  test("does nothing when nothing is being read", () => {
+    expect(replay([{ type: "restart" }]).commands).toEqual([]);
+  });
+
+  test("skips decided by the old job are forgotten, the new job reports its own", () => {
+    const { state } = replay([
+      ...started,
+      { type: "skip", job: "r1.0", i: 3 },
+      { type: "restart" },
+    ]);
+    expect(state.skipped).toEqual([]);
+  });
+});
+
 describe("determinism", () => {
   test("the same event log always produces the same states and commands", () => {
     const events: PlayerEvent[] = [

@@ -1,4 +1,5 @@
-import type { ServerMessage, SentenceInput } from "@reedr/core";
+import { splitIntoParts, type ServerMessage, type SentenceInput } from "@reedr/core";
+import type { Decision, SentenceSource } from "./llm/preprocessor.ts";
 
 export interface SynthesizedPart {
   wav: Uint8Array;
@@ -15,8 +16,14 @@ export interface JobHost {
 export interface JobOptions {
   from: number;
   lookahead: number;
+  /** Sentences of the job. Those before `from` are context for the AI cleanup's windows and are not spoken. */
   sentences: SentenceInput[];
+  /** The optional AI cleanup. Given the job's sentences, returns how to decide what each one becomes. */
+  preprocess?: (source: SentenceSource, jobSignal: AbortSignal) => (i: number) => Promise<Decision>;
 }
+
+/** Longest piece of speech sent to the worker as one part. */
+const MAX_PART_CHARS = 300;
 
 /**
  * One reading of one frozen document. It generates sentences in order, never more than `lookahead`
@@ -36,6 +43,8 @@ export class Job {
   private controller = new AbortController();
   private pumping = false;
   private cancelled = false;
+  private readonly lifetime = new AbortController();
+  private prepare: ((i: number) => Promise<Decision>) | null = null;
 
   constructor(
     readonly id: string,
@@ -45,6 +54,9 @@ export class Job {
     this.from = options.from;
     this.played = options.from - 1;
     this.add(options.sentences);
+    this.prepare =
+      options.preprocess?.({ text: (i) => this.parts.get(i)?.join(" ") }, this.lifetime.signal) ??
+      null;
   }
 
   private add(sentences: SentenceInput[]): void {
@@ -91,6 +103,7 @@ export class Job {
   cancel(): void {
     this.cancelled = true;
     this.controller.abort();
+    this.lifetime.abort();
   }
 
   private next(): number | undefined {
@@ -119,7 +132,20 @@ export class Job {
     const epoch = this.epoch;
     this.controller = new AbortController();
     const { signal } = this.controller;
-    const parts = this.parts.get(i) ?? [];
+    let parts = this.parts.get(i) ?? [];
+    if (this.prepare) {
+      try {
+        const decision = await abortable(this.prepare(i), signal);
+        if (signal.aborted || epoch !== this.epoch || this.cancelled) return;
+        if ("skip" in decision) {
+          this.host.send({ type: "skip", job: this.id, i });
+          return;
+        }
+        parts = splitIntoParts(decision.text, MAX_PART_CHARS);
+      } catch {
+        return; // aborted by a seek or a cancel
+      }
+    }
     for (const [part, text] of parts.entries()) {
       try {
         const audio = await this.host.synthesize(text, signal);
@@ -140,4 +166,13 @@ export class Job {
       }
     }
   }
+}
+
+/** Settles with `promise`, or rejects as soon as `signal` aborts (the promise itself keeps running). */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) return reject(new Error("aborted"));
+    signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    promise.then(resolve, reject);
+  });
 }

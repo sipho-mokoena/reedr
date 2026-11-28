@@ -17,6 +17,8 @@ export interface ServerConfig {
   /** When true the audio cache key includes the device, so CPU and GPU never share entries. */
   cacheIncludeDevice: boolean;
   configDir: string;
+  /** How long one window may take at the language model before reading falls back to the rule-based text. */
+  llmTimeoutMs: number;
 }
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -55,5 +57,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     cacheIncludeDevice:
       env.REEDR_CACHE_INCLUDE_DEVICE === "1" || (stored.cacheIncludeDevice ?? false),
     configDir,
+    llmTimeoutMs: number(env.REEDR_LLM_TIMEOUT_MS, 25_000),
   };
 }

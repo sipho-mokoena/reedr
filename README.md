@@ -52,9 +52,9 @@ vp run -r build                          # builds apps/extension/dist
 2. Open the extension's **Options** page, enter the server address (`127.0.0.1:18026` locally) and the token from
    `.reedr/config.json`, press **Test connection**, then **Save**.
 3. Read something, any of these ways:
-   * **Select text** on a page: a small **Listen** button appears next to the selection. Press it.
-   * **Right-click → Read aloud** (on a selection, or anywhere on a page to read the article).
-   * The toolbar popup's play button, or the shortcut Alt+Shift+R (Alt+Shift+P pauses/resumes, Alt+Shift+S stops;
+   - **Select text** on a page: a small **Listen** button appears next to the selection. Press it.
+   - **Right-click → Read aloud** (on a selection, or anywhere on a page to read the article).
+   - The toolbar popup's play button, or the shortcut Alt+Shift+R (Alt+Shift+P pauses/resumes, Alt+Shift+S stops;
      rebind at `chrome://extensions/shortcuts`).
 
    With nothing selected, reedr reads the article (found with Mozilla Readability). The sentence being spoken is

@@ -8,7 +8,9 @@ import type { Device } from "@reedr/core";
 import type { DevicePool } from "./device-pool.ts";
 import type { Synthesizer } from "./synthesizer.ts";
 import { Job } from "./job.ts";
+import { FALLBACK_NOTICE, Preprocessor } from "./llm/preprocessor.ts";
 import type { BackendProbe } from "./ports.ts";
+import type { Rewriter } from "./llm/cache.ts";
 import type { ServerConfig } from "./config.ts";
 
 export interface Transport {
@@ -22,6 +24,7 @@ export interface SessionDeps {
   probe: BackendProbe;
   pool: DevicePool;
   synthesizer: Synthesizer;
+  llm: { available: boolean; rewriter: Rewriter; timeoutMs: number };
   transport: Transport;
 }
 
@@ -116,6 +119,11 @@ export class Session {
     }
     const device = this.resolveDevice(message.job, message.device);
     const voice = message.voice;
+    const wantsAi = message.preprocess;
+    if (wantsAi && !this.deps.llm.available) {
+      transport.send({ type: "notice", job: message.job, message: FALLBACK_NOTICE });
+    }
+    const { llm } = this.deps;
     const job = new Job(
       message.job,
       {
@@ -130,7 +138,24 @@ export class Session {
       {
         from: message.from,
         lookahead: config.lookahead,
-        sentences: message.sentences.filter((s) => s.i >= message.from),
+        // Sentences before `from` stay in: they are the context of the AI cleanup's window.
+        sentences: message.sentences,
+        preprocess:
+          wantsAi && llm.available
+            ? (source, jobSignal) => {
+                const preprocessor = new Preprocessor(source, {
+                  rewriter: llm.rewriter,
+                  timeoutMs: llm.timeoutMs,
+                  blocks: message.blocks ?? [],
+                  signal: jobSignal,
+                  notify: (text) => {
+                    if (!this.closed)
+                      transport.send({ type: "notice", job: message.job, message: text });
+                  },
+                });
+                return (i) => preprocessor.prepare(i);
+              }
+            : undefined,
       },
     );
     this.jobs.set(message.job, job);
@@ -144,7 +169,7 @@ export class Session {
       engine: probe.engine,
       voices: probe.voices,
       devices: probe.devices,
-      llm: false,
+      llm: this.deps.llm.available,
       exact: pool.exact(),
     });
     void config;

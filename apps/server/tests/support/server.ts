@@ -16,7 +16,15 @@ export interface FakeBackendOptions {
   exact?: { cpu?: boolean; gpu?: boolean };
 }
 
+export interface LlmOptions {
+  /** off: no `claude`; replay: answer only from recordings in `dir`; fail: always errors; hang: never answers. */
+  mode: "off" | "replay" | "fail" | "hang";
+  dir?: string;
+  timeoutMs?: number;
+}
+
 export interface ServerOptions {
+  llm?: LlmOptions;
   fake?: FakeBackendOptions;
   lookahead?: number;
   idleUnloadMs?: number;
@@ -33,6 +41,8 @@ export interface RunningServer {
   configDir: string;
   /** What the fake workers were asked to do, in order. */
   calls(): Promise<WorkerCall[]>;
+  /** The windows the AI cleanup asked its rewriter about, in order (indices of each window's items). */
+  llmRequests(): Promise<number[][]>;
   /** Which devices currently have a loaded worker, and the peak concurrency per device. */
   state(): Promise<{ loaded: string[]; maxConcurrent: Record<string, number> }>;
   /** Stop the process. Keeps the config directory when `keepConfig` is set, so a restart can reuse it. */
@@ -61,6 +71,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (options.idleUnloadMs !== undefined) env.REEDR_IDLE_UNLOAD_MS = String(options.idleUnloadMs);
   if (options.cacheIncludeDevice) env.REEDR_CACHE_INCLUDE_DEVICE = "1";
   if (options.cacheEnabled === false) env.REEDR_CACHE = "off";
+  if (options.llm) {
+    env.REEDR_LLM = options.llm.mode === "replay" ? `replay:${options.llm.dir}` : options.llm.mode;
+    if (options.llm.timeoutMs) env.REEDR_LLM_TIMEOUT_MS = String(options.llm.timeoutMs);
+  }
 
   const child: ChildProcess = spawn("bun", ["src/main.ts"], {
     cwd: serverRoot,
@@ -102,6 +116,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     configDir,
     calls: async () => (await getJson("/__test/calls")) as WorkerCall[],
     state: async () => (await getJson("/__test/state")) as never,
+    llmRequests: async () => (await getJson("/__test/llm")) as number[][],
     async stop(stopOptions) {
       child.kill("SIGTERM");
       await new Promise((resolve) => child.once("exit", resolve));
