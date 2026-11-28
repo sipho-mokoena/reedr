@@ -1,22 +1,86 @@
 [
-  { "name": "plain text is untouched", "input": "The quick brown fox jumps over the lazy dog.", "spoken": "The quick brown fox jumps over the lazy dog." },
-  { "name": "urls become a link", "input": "Read more at https://example.com/a/b?x=1#top for details.", "spoken": "Read more at a link for details." },
-  { "name": "www urls too", "input": "Go to www.example.org today.", "spoken": "Go to a link today." },
-  { "name": "e-mail addresses", "input": "Write to jane.doe@example.com soon.", "spoken": "Write to an email address soon." },
-  { "name": "numeric footnote markers", "input": "The sky is blue.[1] Grass is green.[23]", "spoken": "The sky is blue. Grass is green." },
-  { "name": "wikipedia style markers", "input": "He was born in 1950[citation needed] and died[a] in 2010 [edit].", "spoken": "He was born in 1950 and died in 2010." },
-  { "name": "superscript footnotes", "input": "A famous result¹ was disputed².", "spoken": "A famous result was disputed." },
-  { "name": "inline author-year citations", "input": "This was shown before (Smith, 2020) and again (Lee and Park, 2019; Kim et al., 2021).", "spoken": "This was shown before and again." },
-  { "name": "markdown emphasis and code", "input": "Use **bold**, _italic_ and `code` here.", "spoken": "Use bold, italic and code here." },
-  { "name": "emoji are dropped", "input": "Great work 🎉🎉 team 👍!", "spoken": "Great work team!" },
-  { "name": "arrows and check marks", "input": "Step one → step two ✓ done ✗ failed.", "spoken": "Step one to step two done failed." },
-  { "name": "invisible characters", "input": "Zero​width and soft­hyphen and nbsp.", "spoken": "Zerowidth and softhyphen and nbsp." },
-  { "name": "newlines and runs of spaces collapse", "input": "Line one\n  continues   here.", "spoken": "Line one continues here." },
-  { "name": "hyphenated line breaks are joined", "input": "An exam-\nple of wrapping.", "spoken": "An example of wrapping." },
-  { "name": "repeated punctuation is shortened", "input": "Wow!!! Really???", "spoken": "Wow! Really?" },
+  {
+    "name": "plain text is untouched",
+    "input": "The quick brown fox jumps over the lazy dog.",
+    "spoken": "The quick brown fox jumps over the lazy dog."
+  },
+  {
+    "name": "urls become a link",
+    "input": "Read more at https://example.com/a/b?x=1#top for details.",
+    "spoken": "Read more at a link for details."
+  },
+  {
+    "name": "www urls too",
+    "input": "Go to www.example.org today.",
+    "spoken": "Go to a link today."
+  },
+  {
+    "name": "e-mail addresses",
+    "input": "Write to jane.doe@example.com soon.",
+    "spoken": "Write to an email address soon."
+  },
+  {
+    "name": "numeric footnote markers",
+    "input": "The sky is blue.[1] Grass is green.[23]",
+    "spoken": "The sky is blue. Grass is green."
+  },
+  {
+    "name": "wikipedia style markers",
+    "input": "He was born in 1950[citation needed] and died[a] in 2010 [edit].",
+    "spoken": "He was born in 1950 and died in 2010."
+  },
+  {
+    "name": "superscript footnotes",
+    "input": "A famous result¹ was disputed².",
+    "spoken": "A famous result was disputed."
+  },
+  {
+    "name": "inline author-year citations",
+    "input": "This was shown before (Smith, 2020) and again (Lee and Park, 2019; Kim et al., 2021).",
+    "spoken": "This was shown before and again."
+  },
+  {
+    "name": "markdown emphasis and code",
+    "input": "Use **bold**, _italic_ and `code` here.",
+    "spoken": "Use bold, italic and code here."
+  },
+  {
+    "name": "emoji are dropped",
+    "input": "Great work 🎉🎉 team 👍!",
+    "spoken": "Great work team!"
+  },
+  {
+    "name": "arrows and check marks",
+    "input": "Step one → step two ✓ done ✗ failed.",
+    "spoken": "Step one to step two done failed."
+  },
+  {
+    "name": "invisible characters",
+    "input": "Zero​width and soft­hyphen and nbsp.",
+    "spoken": "Zerowidth and softhyphen and nbsp."
+  },
+  {
+    "name": "newlines and runs of spaces collapse",
+    "input": "Line one\n  continues   here.",
+    "spoken": "Line one continues here."
+  },
+  {
+    "name": "hyphenated line breaks are joined",
+    "input": "An exam-\nple of wrapping.",
+    "spoken": "An example of wrapping."
+  },
+  {
+    "name": "repeated punctuation is shortened",
+    "input": "Wow!!! Really???",
+    "spoken": "Wow! Really?"
+  },
   { "name": "a sentence of only symbols is silent", "input": "• • •", "spoken": "" },
   { "name": "a rule is silent", "input": "-----", "spoken": "" },
   { "name": "a lone footnote marker is silent", "input": "[1]", "spoken": "" },
-  { "name": "quotes and ellipses survive", "input": "She said, “Wait… what?”", "spoken": "She said, “Wait… what?”" },
+  {
+    "name": "quotes and ellipses survive",
+    "input": "She said, “Wait… what?”",
+    "spoken": "She said, “Wait… what?”"
+  },
   { "name": "ampersands are spoken", "input": "Salt & pepper.", "spoken": "Salt and pepper." }
 ]

@@ -16,25 +16,101 @@ export interface Sentence {
 
 /** Abbreviations that never end a sentence ("Dr. Smith", "e.g. a hammer"). */
 const NEVER_END = new Set([
-  "mr", "mrs", "ms", "mx", "dr", "prof", "sr", "jr", "st", "mt", "ft", "gen", "col", "sgt", "capt", "cpt", "lt",
-  "cmdr", "adm", "maj", "rev", "hon", "gov", "sen", "rep", "pres", "supt", "det", "insp", "messrs", "mme", "mlle",
-  "vs", "cf", "viz", "e.g", "i.e", "fig", "figs", "eq", "eqs", "vol", "vols", "ch", "sec", "approx", "dept", "est",
-  "ca", "ex",
+  "mr",
+  "mrs",
+  "ms",
+  "mx",
+  "dr",
+  "prof",
+  "sr",
+  "jr",
+  "st",
+  "mt",
+  "ft",
+  "gen",
+  "col",
+  "sgt",
+  "capt",
+  "cpt",
+  "lt",
+  "cmdr",
+  "adm",
+  "maj",
+  "rev",
+  "hon",
+  "gov",
+  "sen",
+  "rep",
+  "pres",
+  "supt",
+  "det",
+  "insp",
+  "messrs",
+  "mme",
+  "mlle",
+  "vs",
+  "cf",
+  "viz",
+  "e.g",
+  "i.e",
+  "fig",
+  "figs",
+  "eq",
+  "eqs",
+  "vol",
+  "vols",
+  "ch",
+  "sec",
+  "approx",
+  "dept",
+  "est",
+  "ca",
+  "ex",
 ]);
 
 /** Abbreviations that end a sentence only when a capitalised word follows ("in the U.S. He works"). */
 const MAYBE_END = new Set([
-  "etc", "al", "a.m", "p.m", "u.s", "u.k", "u.n", "u.s.a", "ph.d", "m.d", "b.a", "m.a", "d.c", "inc", "ltd", "co", "corp",
+  "etc",
+  "al",
+  "a.m",
+  "p.m",
+  "u.s",
+  "u.k",
+  "u.n",
+  "u.s.a",
+  "ph.d",
+  "m.d",
+  "b.a",
+  "m.a",
+  "d.c",
+  "inc",
+  "ltd",
+  "co",
+  "corp",
 ]);
 
 /** Months: "Jan. 5" continues, "Jan. The" may end. */
-const MONTHS = new Set(["jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"]);
+const MONTHS = new Set([
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "sept",
+  "oct",
+  "nov",
+  "dec",
+]);
 
 const TERMINATORS = new Set([".", "!", "?", "…"]);
 const CLOSERS = new Set(['"', "'", "”", "’", ")", "]", "}", "»", "›"]);
 const OPENING_TOKEN_PREFIX = /^[("'“‘[{«]+/;
 
-const isSpace = (ch: string) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === " " || ch === "\f";
+const isSpace = (ch: string) =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === " " || ch === "\f";
 const isDigit = (ch: string) => ch >= "0" && ch <= "9";
 const isUpper = (ch: string) => ch !== ch.toLowerCase() && ch === ch.toUpperCase();
 const isLower = (ch: string) => ch !== ch.toUpperCase() && ch === ch.toLowerCase();
@@ -73,7 +149,8 @@ function segmentParagraph(text: string, from: number, to: number, out: Sentence[
     let finish = end;
     while (start < finish && isSpace(text[start] as string)) start++;
     while (finish > start && isSpace(text[finish - 1] as string)) finish--;
-    if (finish > start) out.push({ index: out.length, text: text.slice(start, finish), start, end: finish });
+    if (finish > start)
+      out.push({ index: out.length, text: text.slice(start, finish), start, end: finish });
   };
 
   let i = from;
@@ -141,7 +218,11 @@ export function splitIntoParts(sentence: string, max: number): string[] {
   while (rest.length > max) {
     const window = rest.slice(0, max + 1);
     const comma = window.lastIndexOf(", ");
-    const clause = Math.max(window.lastIndexOf("; "), window.lastIndexOf(": "), window.lastIndexOf(" – "));
+    const clause = Math.max(
+      window.lastIndexOf("; "),
+      window.lastIndexOf(": "),
+      window.lastIndexOf(" – "),
+    );
     const space = window.lastIndexOf(" ");
     // Cut after the punctuation (inclusive), or at the space; never leave a tiny stub.
     const floor = Math.floor(max / 4);

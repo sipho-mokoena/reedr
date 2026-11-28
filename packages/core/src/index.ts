@@ -3,3 +3,4 @@ export { deriveSeed } from "./seed.ts";
 export * from "./protocol.ts";
 export * from "./segmenter.ts";
 export * from "./clean.ts";
+export * from "./player.ts";

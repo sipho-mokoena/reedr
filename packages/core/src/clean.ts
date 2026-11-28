@@ -6,7 +6,8 @@
 
 const INVISIBLE = /[­​-‍⁠﻿]/g;
 const SUPERSCRIPTS = /[¹²³⁰⁴-⁹]+/g;
-const BRACKET_MARKER = /\[(?:\d{1,3}|[a-z]|(?:citation needed|edit|clarification needed|when\?|who\?|according to whom\?|dubious\s*[–-]\s*discuss)[^\]]*)\]/gi;
+const BRACKET_MARKER =
+  /\[(?:\d{1,3}|[a-z]|(?:citation needed|edit|clarification needed|when\?|who\?|according to whom\?|dubious\s*[–-]\s*discuss)[^\]]*)\]/gi;
 const AUTHOR = "[A-Z][\\p{L}'’-]+";
 const CITATION = new RegExp(
   `\\s*\\(${AUTHOR}(?:,? (?:and|&) ${AUTHOR}|,? et al\\.?)?,? (?:19|20)\\d{2}[a-z]?(?:(?:;|,) ?(?:${AUTHOR}(?:,? (?:and|&) ${AUTHOR}|,? et al\\.?)?,? )?(?:19|20)\\d{2}[a-z]?)*(?:; ?${AUTHOR}(?:,? (?:and|&) ${AUTHOR}|,? et al\\.?)?,? (?:19|20)\\d{2}[a-z]?)*\\)`,

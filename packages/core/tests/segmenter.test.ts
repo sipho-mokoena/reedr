@@ -5,7 +5,12 @@ const texts = (input: string) => segmentSentences(input).map((s) => s.text);
 
 describe("segmentSentences: basics", () => {
   test("splits at . ! ? followed by a capital", () => {
-    expect(texts("It works. Does it? Yes! Good.")).toEqual(["It works.", "Does it?", "Yes!", "Good."]);
+    expect(texts("It works. Does it? Yes! Good.")).toEqual([
+      "It works.",
+      "Does it?",
+      "Yes!",
+      "Good.",
+    ]);
   });
 
   test("a single sentence stays whole, with or without a terminator", () => {
@@ -61,7 +66,11 @@ describe("segmentSentences: abbreviations, initials, numbers", () => {
     ["vs.", "Cats vs. dogs is an old debate. Nobody wins.", 2],
     ["a.m. and p.m.", "We met at 9 a.m. and left at 5 p.m. It was a long day.", 2],
     ["Ph.D.", "She has a Ph.D. in physics. It took years.", 2],
-    ["month abbreviations before a number", "It happened on Jan. 5 in a cold year. Nobody forgot.", 2],
+    [
+      "month abbreviations before a number",
+      "It happened on Jan. 5 in a cold year. Nobody forgot.",
+      2,
+    ],
     ["No. before a number", "He was No. 1 that year. Then he retired.", 2],
     ["etc. at the end of a sentence", "We bought pens, paper, etc. Then we left.", 2],
   ])("%s", (_name, input, count) => {
@@ -69,10 +78,9 @@ describe("segmentSentences: abbreviations, initials, numbers", () => {
   });
 
   test("decimals, versions, money and times are not boundaries", () => {
-    expect(texts("Pi is 3.14159 and costs $1,000.50 in version 2.0.1 at 10.30 sharp. Next.")).toEqual([
-      "Pi is 3.14159 and costs $1,000.50 in version 2.0.1 at 10.30 sharp.",
-      "Next.",
-    ]);
+    expect(
+      texts("Pi is 3.14159 and costs $1,000.50 in version 2.0.1 at 10.30 sharp. Next."),
+    ).toEqual(["Pi is 3.14159 and costs $1,000.50 in version 2.0.1 at 10.30 sharp.", "Next."]);
   });
 
   test("list numbers at the start of a line are not sentences", () => {
@@ -85,22 +93,42 @@ describe("segmentSentences: abbreviations, initials, numbers", () => {
 
 describe("segmentSentences: ellipses, quotes, brackets, urls", () => {
   test("an ellipsis before a lowercase word continues the sentence; before a capital it ends it", () => {
-    expect(texts("Wait... what happened? Hmm... Fine.")).toEqual(["Wait... what happened?", "Hmm...", "Fine."]);
+    expect(texts("Wait... what happened? Hmm... Fine.")).toEqual([
+      "Wait... what happened?",
+      "Hmm...",
+      "Fine.",
+    ]);
     expect(texts("And then… nothing. Silence…")).toEqual(["And then… nothing.", "Silence…"]);
   });
 
   test("a terminator inside closing quotes ends the sentence after the quote", () => {
-    expect(texts('She said, "Stop." Then she left.')).toEqual(['She said, "Stop."', "Then she left."]);
-    expect(texts("He asked, “Why?” Nobody answered.")).toEqual(["He asked, “Why?”", "Nobody answered."]);
+    expect(texts('She said, "Stop." Then she left.')).toEqual([
+      'She said, "Stop."',
+      "Then she left.",
+    ]);
+    expect(texts("He asked, “Why?” Nobody answered.")).toEqual([
+      "He asked, “Why?”",
+      "Nobody answered.",
+    ]);
   });
 
   test("a quoted sentence followed by a lowercase attribution is one sentence", () => {
-    expect(texts('"Stop," he said. "Now." She froze.')).toEqual(['"Stop," he said.', '"Now."', "She froze."]);
-    expect(texts('"Leave now." he whispered. Then silence.')).toEqual(['"Leave now." he whispered.', "Then silence."]);
+    expect(texts('"Stop," he said. "Now." She froze.')).toEqual([
+      '"Stop," he said.',
+      '"Now."',
+      "She froze.",
+    ]);
+    expect(texts('"Leave now." he whispered. Then silence.')).toEqual([
+      '"Leave now." he whispered.',
+      "Then silence.",
+    ]);
   });
 
   test("a sentence ending inside brackets", () => {
-    expect(texts("It was fine (see above.) Then it broke.")).toEqual(["It was fine (see above.)", "Then it broke."]);
+    expect(texts("It was fine (see above.) Then it broke.")).toEqual([
+      "It was fine (see above.)",
+      "Then it broke.",
+    ]);
   });
 
   test("urls and e-mail addresses keep their dots, and a final dot still ends the sentence", () => {
@@ -123,13 +151,12 @@ describe("segmentSentences: determinism", () => {
   });
 
   test("does not depend on Intl.Segmenter", () => {
-    const original = Intl.Segmenter;
-    // @ts-expect-error removing a global on purpose
-    delete Intl.Segmenter;
+    const original = Object.getOwnPropertyDescriptor(Intl, "Segmenter");
+    Object.defineProperty(Intl, "Segmenter", { value: undefined, configurable: true });
     try {
       expect(texts("One. Two.")).toEqual(["One.", "Two."]);
     } finally {
-      Intl.Segmenter = original;
+      if (original) Object.defineProperty(Intl, "Segmenter", original);
     }
   });
 });
