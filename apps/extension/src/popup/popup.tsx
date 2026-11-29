@@ -1,5 +1,4 @@
-import { PopupView } from "@/components/player/popup-view";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { PopupView } from "@/components/popup/popup-view";
 import { rememberDevice, deviceFor, type Settings } from "@/lib/settings";
 import { sendAction, useServerInfo, useSession, useSettings } from "@/lib/use-extension";
 import { describePlayer } from "@/lib/view-model";
@@ -25,34 +24,32 @@ export function Popup() {
     view.notice = { level: "error", message: server.message };
 
   return (
-    <TooltipProvider>
-      <PopupView
-        view={view}
-        voice={settings.voice}
-        voices={info?.voices ?? []}
-        device={deviceFor(settings, settings.serverUrl)}
-        devices={info?.devices ?? ["cpu"]}
-        exact={info?.exact}
-        speed={settings.speed}
-        aiCleanup={settings.aiCleanup}
-        aiAvailable={info?.llm ?? false}
-        onRead={() => void readFromActiveTab()}
-        onPause={() => void sendAction({ type: "pause" })}
-        onResume={() => void sendAction({ type: "resume" })}
-        onStop={() => void sendAction({ type: "stop" })}
-        onPrev={() => void sendAction({ type: "prev" })}
-        onNext={() => void sendAction({ type: "next" })}
-        onVoice={(voice) => void change({ ...settings, voice })}
-        onDevice={(device) => void change(rememberDevice(settings, settings.serverUrl, device))}
-        onSpeed={(speed) => {
-          void update({ ...settings, speed });
-          void sendAction({ type: "setSpeed", rate: speed });
-        }}
-        showWidget={settings.showSelectionWidget}
-        onShowWidget={(showSelectionWidget) => void update({ ...settings, showSelectionWidget })}
-        onAiCleanup={(aiCleanup) => void change({ ...settings, aiCleanup })}
-        onOpenOptions={() => void chrome.runtime.openOptionsPage()}
-      />
-    </TooltipProvider>
+    <PopupView
+      view={view}
+      voice={settings.voice}
+      voices={info?.voices ?? []}
+      device={deviceFor(settings, settings.serverUrl)}
+      devices={info?.devices ?? ["cpu"]}
+      exact={info?.exact}
+      speed={settings.speed}
+      aiCleanup={settings.aiCleanup}
+      aiAvailable={info?.llm ?? false}
+      onRead={() => void readFromActiveTab()}
+      onPause={() => void sendAction({ type: "pause" })}
+      onResume={() => void sendAction({ type: "resume" })}
+      onStop={() => void sendAction({ type: "stop" })}
+      onPrev={() => void sendAction({ type: "prev" })}
+      onNext={() => void sendAction({ type: "next" })}
+      onVoice={(voice) => void change({ ...settings, voice })}
+      onDevice={(device) => void change(rememberDevice(settings, settings.serverUrl, device))}
+      onSpeed={(speed) => {
+        void update({ ...settings, speed });
+        void sendAction({ type: "setSpeed", rate: speed });
+      }}
+      showWidget={settings.showSelectionWidget}
+      onShowWidget={(showSelectionWidget) => void update({ ...settings, showSelectionWidget })}
+      onAiCleanup={(aiCleanup) => void change({ ...settings, aiCleanup })}
+      onOpenOptions={() => void chrome.runtime.openOptionsPage()}
+    />
   );
 }

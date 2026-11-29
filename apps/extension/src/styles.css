@@ -3,11 +3,14 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
+/* Every component under src (Storybook runs from .storybook, which Tailwind would otherwise scan from). */
+@source ".";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -33,6 +36,8 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-primary-track: var(--primary-track);
+    --color-highlight: var(--highlight);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
@@ -48,73 +53,83 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * reedr's palette: graphite surfaces with a single emerald accent.
+ * The accent fills the play button, slider fill, selected chips and voices, switches, focus rings and the
+ * spoken-sentence highlight. Icons on the accent use the dark green ink (contrast 5.8:1).
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.985 0.003 165);
+    --foreground: oklch(0.2 0.01 165);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.2 0.01 165);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.2 0.01 165);
+    --primary: oklch(0.696 0.149 162.5);
+    --primary-foreground: oklch(0.262 0.051 172.6);
+    --secondary: oklch(0.955 0.005 165);
+    --secondary-foreground: oklch(0.2 0.01 165);
+    --muted: oklch(0.955 0.005 165);
+    --muted-foreground: oklch(0.5 0.01 165);
+    --accent: oklch(0.94 0.006 165);
+    --accent-foreground: oklch(0.2 0.01 165);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
+    --border: oklch(0.9 0.006 165);
+    --input: oklch(0.9 0.006 165);
+    --ring: oklch(0.696 0.149 162.5);
+    --chart-1: oklch(0.696 0.149 162.5);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+    --radius: 1rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.696 0.149 162.5);
+    --sidebar-primary-foreground: oklch(0.262 0.051 172.6);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-ring: oklch(0.696 0.149 162.5);
+    /* The sentence being spoken, on the page itself: translucent emerald, readable on light and dark pages. */
+    --highlight: oklch(0.696 0.149 162.5 / 30%);
+    /* The meter track behind a green fill: a dim step of the same green. */
+    --primary-track: oklch(0.696 0.149 162.5 / 16%);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --background: oklch(0.19 0.006 165);
+    --foreground: oklch(0.97 0.004 165);
+    --card: oklch(0.225 0.007 165);
+    --card-foreground: oklch(0.97 0.004 165);
+    --popover: oklch(0.225 0.007 165);
+    --popover-foreground: oklch(0.97 0.004 165);
+    --primary: oklch(0.696 0.149 162.5);
+    --primary-foreground: oklch(0.262 0.051 172.6);
+    --secondary: oklch(0.29 0.008 165);
+    --secondary-foreground: oklch(0.97 0.004 165);
+    --muted: oklch(0.29 0.008 165);
+    --muted-foreground: oklch(0.72 0.01 165);
+    --accent: oklch(0.32 0.009 165);
+    --accent-foreground: oklch(0.97 0.004 165);
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
+    --border: oklch(1 0 0 / 9%);
+    --input: oklch(1 0 0 / 14%);
+    --ring: oklch(0.77 0.15 163);
+    --chart-1: oklch(0.696 0.149 162.5);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.696 0.149 162.5);
+    --sidebar-primary-foreground: oklch(0.262 0.051 172.6);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: oklch(0.77 0.15 163);
+    --primary-track: oklch(0.696 0.149 162.5 / 18%);
 }
 
 @layer base {
@@ -126,5 +141,15 @@
     }
   html {
     @apply font-sans;
+    }
+  /* In a shadow root (the in-page UI) the host is the root: nothing is inherited from the page. */
+  :host {
+    font-family: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
     }
 }

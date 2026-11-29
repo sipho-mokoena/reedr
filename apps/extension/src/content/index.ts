@@ -8,40 +8,49 @@ import { createRoot } from "react-dom/client";
 import css from "@/styles.css?inline";
 import type { Session } from "@/background/controller";
 import type { ContentMessage, Envelope } from "@/lib/messages";
+import { prepareShadowCss } from "@/lib/shadow-css";
+import { readsTab } from "@/lib/view-model";
 import { ContentApp } from "./content-app";
 import { extract } from "./extract";
 import { ReadingView, browserDeps } from "./reading-view";
-
-const HIGHLIGHT_STYLE = "::highlight(reedr-current){background-color:#fde68a;color:inherit;}";
 
 let tabId: number | null = null;
 let view: ReadingView | null = null;
 let reading = false;
 
-function mountUi(id: number): void {
+function mountUi(id: number): HTMLElement {
   const host = document.createElement("div");
   host.id = "reedr-root";
+  host.className = "dark";
   host.style.cssText = "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  // Theme variables live on :root; inside a shadow tree they must be on :host as well.
-  style.textContent = css.replaceAll(":root", ":root,:host");
+  const prepared = prepareShadowCss(css, chrome.runtime.getURL("/"));
+  style.textContent = prepared.shadow;
+  // Shadow roots ignore @font-face: the fonts are declared on the page (they only add a family name).
+  const fonts = document.createElement("style");
+  fonts.id = "reedr-fonts";
+  fonts.textContent = prepared.fonts;
+  document.head.append(fonts);
   const mount = document.createElement("div");
   mount.style.pointerEvents = "none";
-  mount.className = "reedr-mount";
+  mount.className = "reedr-mount dark";
   // Only the widgets themselves take pointer events.
   const pointer = document.createElement("style");
-  pointer.textContent =
-    ".reedr-mount > *, .reedr-mount [role=region], .reedr-mount button {pointer-events:auto;}";
+  pointer.textContent = ".reedr-mount * {pointer-events:auto;}";
   shadow.append(style, pointer, mount);
   document.documentElement.append(host);
   createRoot(mount).render(createElement(ContentApp, { tabId: id, host }));
+  return host;
 }
 
-function injectHighlightStyle(): void {
+/** The spoken sentence's highlight on the page, in the theme's colour (read from the shadow host). */
+function injectHighlightStyle(host: HTMLElement): void {
+  const colour =
+    getComputedStyle(host).getPropertyValue("--highlight").trim() || "rgb(16 185 129 / 30%)";
   const style = document.createElement("style");
   style.id = "reedr-highlight-style";
-  style.textContent = HIGHLIGHT_STYLE;
+  style.textContent = `::highlight(reedr-current){background-color:${colour};color:inherit;}`;
   document.head.append(style);
 }
 
@@ -101,9 +110,17 @@ async function start(): Promise<void> {
     .catch(() => null)) as { tabId?: number } | null;
   if (reply?.tabId === undefined) return;
   tabId = reply.tabId;
-  injectHighlightStyle();
-  mountUi(tabId);
+  injectHighlightStyle(mountUi(tabId));
   chrome.runtime.onMessage.addListener(onMessage);
+
+  // A reading that belongs to this tab but not to this document: the tab has navigated (or reloaded) while
+  // reading. Its sentences can no longer be highlighted here, so stop it instead of reading on blind.
+  const stored = (await chrome.storage.session.get("session")).session as Session | undefined;
+  if (stored && readsTab(stored, tabId))
+    void chrome.runtime.sendMessage({
+      target: "background",
+      action: { type: "stop" },
+    } satisfies Envelope);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "session" || !changes.session) return;

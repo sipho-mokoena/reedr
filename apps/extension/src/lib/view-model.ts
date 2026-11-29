@@ -4,9 +4,10 @@ export type StatusKind = "idle" | "buffering" | "playing" | "paused" | "error";
 
 export interface PlayerView {
   status: StatusKind;
-  label: string;
-  /** "Sentence 4 of 12", or null when nothing is being read. */
-  position: string | null;
+  /** Where the reading is (0-based sentence), or null when nothing is being read. */
+  progress: { current: number; total: number } | null;
+  /** Words from the current sentence to the end, for the time-left estimate (0 when not reading). */
+  wordsLeft: number;
   can: {
     /** Reading can always be (re)started from the page. */
     read: boolean;
@@ -19,25 +20,25 @@ export interface PlayerView {
   notice: { level: "notice" | "error"; message: string } | null;
 }
 
-const LABELS: Record<StatusKind, string> = {
-  idle: "Ready",
-  buffering: "Buffering…",
-  playing: "Playing",
-  paused: "Paused",
-  error: "Problem",
-};
+const countWords = (text: string): number =>
+  text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu)?.length ?? 0;
 
-/** What the popup and the floating player show for a stored session. Pure, so it is unit-tested. */
+/** What the popup and the in-page dock show for a stored session. Pure, so it is unit-tested. */
 export function describePlayer(session: Session | null): PlayerView {
   const player = session?.player;
   const status: StatusKind = player?.phase ?? "idle";
   const reading = status === "buffering" || status === "playing" || status === "paused";
   const total = player?.total ?? 0;
   const current = player?.current ?? 0;
+  const wordsLeft = reading
+    ? (session?.document?.sentences ?? [])
+        .filter((s) => s.i >= current)
+        .reduce((sum, s) => sum + countWords(s.text), 0)
+    : 0;
   return {
     status,
-    label: LABELS[status],
-    position: reading ? `Sentence ${current + 1} of ${total}` : null,
+    progress: reading ? { current, total } : null,
+    wordsLeft,
     can: {
       read: true,
       pause: status === "buffering" || status === "playing",
@@ -49,3 +50,7 @@ export function describePlayer(session: Session | null): PlayerView {
     notice: session?.notice ?? null,
   };
 }
+
+/** Whether `tabId` is the tab being read (playing, waiting, paused, or stopped by an error). */
+export const readsTab = (session: Session | null, tabId: number): boolean =>
+  session?.tabId === tabId && (session.player.phase ?? "idle") !== "idle";

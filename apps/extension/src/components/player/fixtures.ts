@@ -1,39 +1,41 @@
 import type { PlayerView } from "@/lib/view-model";
 
+const reading = { read: true, pause: true, resume: false, stop: true, prev: true, next: true };
+
 /** Views for each state, shared by the stories. */
 export const views = {
   idle: {
     status: "idle",
-    label: "Ready",
-    position: null,
+    progress: null,
+    wordsLeft: 0,
     can: { read: true, pause: false, resume: false, stop: false, prev: false, next: false },
     notice: null,
   },
   buffering: {
     status: "buffering",
-    label: "Buffering…",
-    position: "Sentence 4 of 12",
-    can: { read: true, pause: true, resume: false, stop: true, prev: true, next: true },
+    progress: { current: 3, total: 12 },
+    wordsLeft: 1480,
+    can: reading,
     notice: null,
   },
   playing: {
     status: "playing",
-    label: "Playing",
-    position: "Sentence 4 of 12",
-    can: { read: true, pause: true, resume: false, stop: true, prev: true, next: true },
+    progress: { current: 3, total: 12 },
+    wordsLeft: 1480,
+    can: reading,
     notice: null,
   },
   paused: {
     status: "paused",
-    label: "Paused",
-    position: "Sentence 4 of 12",
-    can: { read: true, pause: false, resume: true, stop: true, prev: true, next: true },
+    progress: { current: 7, total: 12 },
+    wordsLeft: 620,
+    can: { ...reading, pause: false, resume: true },
     notice: null,
   },
   error: {
     status: "error",
-    label: "Problem",
-    position: null,
+    progress: null,
+    wordsLeft: 0,
     can: { read: true, pause: false, resume: false, stop: true, prev: false, next: false },
     notice: {
       level: "error",
