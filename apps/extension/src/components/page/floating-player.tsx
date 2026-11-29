@@ -22,10 +22,7 @@ export function FloatingPlayer({ children, ...controls }: FloatingPlayerProps) {
       aria-label="reedr player"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">reedr</span>
-          <StatusBadge status={view.status} />
-        </div>
+        <StatusBadge status={view.status} />
         <Button variant="ghost" size="icon-sm" aria-label="Close player" onClick={controls.onStop}>
           <X />
         </Button>
