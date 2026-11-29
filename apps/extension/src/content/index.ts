@@ -37,7 +37,8 @@ function mountUi(id: number): HTMLElement {
   mount.className = "reedr-mount dark";
   // Only the widgets themselves take pointer events.
   const pointer = document.createElement("style");
-  pointer.textContent = ".reedr-mount * {pointer-events:auto;}";
+  // pointer-events is inherited, so utilities such as pointer-events-none still work below this.
+  pointer.textContent = ".reedr-mount > * {pointer-events:auto;}";
   shadow.append(style, pointer, mount);
   document.documentElement.append(host);
   createRoot(mount).render(createElement(ContentApp, { tabId: id, host }));

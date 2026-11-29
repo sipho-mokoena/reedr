@@ -17,6 +17,8 @@ export interface ReadingDockProps {
   voice: string;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
+  /** In a short window the expanded dock scrolls instead of running off the screen. */
+  scrolls?: boolean;
   sheet: DockSheetKind | null;
   onSheetChange: (sheet: DockSheetKind | null) => void;
   /** What each sheet shows. */
@@ -79,8 +81,13 @@ export function ReadingDock(props: ReadingDockProps) {
         ref={dock}
         role="region"
         aria-label="reedr player"
-        className="flex flex-col items-center gap-1 rounded-full border border-white/[0.06] bg-card p-1.5 text-card-foreground"
-        style={{ boxShadow: "0 14px 40px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 18%)" }}
+        className="flex flex-col items-center gap-1 rounded-[32px] border border-white/[0.06] bg-card p-1.5 text-card-foreground"
+        style={{
+          boxShadow: "0 14px 40px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 18%)",
+          ...(props.scrolls && !collapsed
+            ? { maxHeight: "calc(100vh - 16px)", overflowY: "auto", scrollbarWidth: "none" }
+            : {}),
+        }}
       >
         <PlayButton
           kind={controls.primary}

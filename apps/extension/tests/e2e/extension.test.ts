@@ -104,15 +104,21 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
   test("the options page saves the server settings and tests the connection", async () => {
     const options = await context.newPage();
     await options.goto(`chrome-extension://${extensionId}/src/options/index.html`);
-    await options.getByLabel("Server address").fill(server.url);
-    await options.getByLabel("Token").fill("wrong-token");
-    await options.getByRole("button", { name: "Test connection" }).click();
-    await options.getByText("The server rejected the token.").waitFor();
-    await options.getByLabel("Token").fill(server.token);
-    await options.getByRole("button", { name: "Test connection" }).click();
-    await options.getByText(/Connected to kitten-tts-2-mini/).waitFor();
+    await options.getByRole("textbox", { name: "Server" }).fill(server.url);
+    await options.getByRole("textbox", { name: "Token" }).fill("wrong-token");
+    await options.getByRole("button", { name: "Test" }).click();
+    // Short on screen ("Wrong token"); the full message is the pill's accessible name.
+    await options.getByRole("alert", { name: /rejected the token/ }).waitFor();
+    await expect(options.getByRole("alert").textContent()).resolves.toBe("Wrong token");
+    await options.getByRole("textbox", { name: "Token" }).fill(server.token);
+    await options.getByRole("button", { name: "Test" }).click();
+    const connected = options.getByRole("status").filter({ hasText: "Connected" });
+    await connected.waitFor();
+    await expect(connected.getAttribute("title")).resolves.toMatch(/^kitten-tts-2-mini/);
+    // The voices the server offers can be picked once it answered.
+    await options.getByRole("radio", { name: "Otis" }).waitFor();
     await options.getByRole("button", { name: "Save" }).click();
-    await options.getByText("Saved").waitFor();
+    await options.getByRole("button", { name: "Saved" }).waitFor();
     const stored = await worker.evaluate(
       async () => (await chrome.storage.local.get("settings")).settings,
     );
@@ -135,10 +141,20 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 340, height: 640 });
     await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
-    await popup.getByText("Ready").first().waitFor();
     await popup.getByRole("button", { name: "Read aloud" }).waitFor();
-    await popup.getByText("Clean up text with AI").waitFor();
-    await popup.getByText("AI cleanup unavailable on this server.").waitFor(); // the fake server has no LLM
+    await popup.getByRole("button", { name: "Speed 3.0×" }).waitFor();
+    await popup.getByRole("button", { name: "Settings" }).click();
+    const ai = popup.getByRole("switch", { name: "Clean up text with AI" });
+    await ai.waitFor();
+    // The fake server has no LLM, and it has a GPU.
+    await expect(ai.isDisabled()).resolves.toBe(true);
+    await expect(popup.getByRole("radio", { name: "Auto (GPU)" }).isEnabled()).resolves.toBe(true);
+    await popup.getByRole("button", { name: "Back" }).click();
+    await popup.getByRole("button", { name: /^Voice/ }).click();
+    await popup.getByRole("radio", { name: "Diana" }).waitFor();
+    await expect(
+      popup.getByRole("radio", { name: "Diana" }).getAttribute("aria-checked"),
+    ).resolves.toBe("true");
     if (process.env.REEDR_SHOTS)
       await popup.screenshot({ path: join(process.env.REEDR_SHOTS, "popup.png") });
     await popup.close();
@@ -286,6 +302,45 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
       await page.close();
     }, 60_000);
 
+    test("no listen button for text being edited; the button goes once pressed", async () => {
+      await openPage();
+      await page.evaluate(() => {
+        const area = document.createElement("textarea");
+        area.value = "Some text being written in a form.";
+        const editor = document.createElement("div");
+        editor.contentEditable = "true";
+        editor.id = "editor";
+        editor.textContent = "A draft in a rich text editor.";
+        document.body.prepend(area, editor);
+      });
+      const listen = page.getByRole("button", { name: "Listen to the selection" });
+      await page.locator("textarea").click({ clickCount: 3 });
+      await sleep(300);
+      expect(await listen.isVisible()).toBe(false);
+      await page.locator("#editor").click({ clickCount: 3 });
+      await sleep(300);
+      expect(await listen.isVisible()).toBe(false);
+      await page.getByText("Storms were the hard part.").click({ clickCount: 3 });
+      await listen.waitFor();
+      await listen.click();
+      await player().waitFor();
+      expect(await listen.isVisible()).toBe(false);
+      await action({ type: "stop" });
+      await page.close();
+    }, 60_000);
+
+    test("navigating the tab away stops the reading and leaves no player behind", async () => {
+      await openPage();
+      await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
+      await player().waitFor();
+      await until(async () => (await highlighted()) !== null, "reading to start");
+      await page.goto(pageUrl + "?next");
+      await page.waitForFunction(() => document.getElementById("reedr-root") !== null);
+      await until(async () => (await playerPhase()) === "idle", "the reading to stop");
+      expect(await player().isVisible()).toBe(false);
+      await page.close();
+    }, 60_000);
+
     test("with nothing selected it reads the article, highlights each sentence, and the player steps back and forward", async () => {
       await openPage();
       await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
@@ -427,25 +482,27 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
         await player().waitFor();
         await until(async () => (await highlighted()) !== null, "reading to start");
         await player()
-          .getByRole("button", { name: /^Voice:/ })
+          .getByRole("button", { name: /^Voice/ })
           .click();
-        await player().getByRole("menuitemradio", { name: "Otis" }).click();
+        const voices = page.getByRole("dialog", { name: "Voice" });
+        await voices.getByRole("radio", { name: "Otis" }).click();
         await until(
           async () => (await other.calls()).some((c) => c.voice === "Otis"),
           "speech in the new voice",
         );
         const before = await highlighted();
         expect(before).not.toBeNull();
-        await player()
-          .getByRole("button", { name: /^Device:/ })
-          .click();
+        await player().getByRole("button", { name: "Settings" }).click();
+        const settings = page.getByRole("dialog", { name: "Settings" });
         await expect(
-          player().getByRole("menuitemradio", { name: "GPU – unavailable" }).isDisabled(),
+          settings.getByRole("radio", { name: "GPU unavailable" }).isDisabled(),
         ).resolves.toBe(true);
-        await expect(
-          player().getByRole("menuitemradio", { name: "Auto (CPU)" }).isEnabled(),
-        ).resolves.toBe(true);
-        await player().getByRole("menuitemradio", { name: "CPU", exact: true }).click();
+        await expect(settings.getByRole("radio", { name: "Auto (CPU)" }).isEnabled()).resolves.toBe(
+          true,
+        );
+        await settings.getByRole("radio", { name: "CPU", exact: true }).click();
+        await page.keyboard.press("Escape");
+        await settings.waitFor({ state: "detached" });
         const stored = (await worker.evaluate(
           async () => (await chrome.storage.local.get("settings")).settings,
         )) as { voice: string; deviceByServer: Record<string, string> };
@@ -471,8 +528,8 @@ describe.skipIf(!enabled)("extension in Chromium", () => {
           }, 10);
         });
         await action({ type: "readTab", tabId: pageTabId, mode: "auto" });
-        await player()
-          .getByText(/AI cleanup unavailable/)
+        await page
+          .getByRole("status", { name: /AI cleanup unavailable/ })
           .waitFor({ timeout: 20_000 });
         await until(
           async () => (await playerPhase()) === "idle" || (await playerPhase()) === "playing",

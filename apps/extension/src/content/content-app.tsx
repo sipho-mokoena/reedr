@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ReadingDock, type DockSheetKind } from "@/components/dock/reading-dock";
 import { SELECTION_WIDGET_SIZE, SelectionWidget } from "@/components/selection/selection-widget";
 import { SettingsPanel } from "@/components/settings/settings-panel";
@@ -24,8 +24,10 @@ const NOTICE_MS = 5000;
 function useSelectionPosition(
   host: HTMLElement,
   reserveRight: number,
-): { x: number; y: number } | null {
+): [{ x: number; y: number } | null, () => void] {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  /** The selection whose button was pressed: no button for it again until the selection changes. */
+  const pressed = useRef<string | null>(null);
   useEffect(() => {
     let dragging = false;
     const update = () => {
@@ -38,7 +40,8 @@ function useSelectionPosition(
         selection.toString().trim().length < MIN_SELECTED_CHARS ||
         host.contains(selection.anchorNode) ||
         isEditable(selection.anchorNode) ||
-        isEditable(document.activeElement)
+        isEditable(document.activeElement) ||
+        selectionKey(selection) === pressed.current
       ) {
         setPosition(null);
         return;
@@ -83,8 +86,16 @@ function useSelectionPosition(
       window.removeEventListener("resize", update);
     };
   }, [host, reserveRight]);
-  return position;
+  // Once pressed, the button goes away until the selection changes.
+  const hide = () => {
+    const selection = window.getSelection();
+    pressed.current = selection ? selectionKey(selection) : null;
+    setPosition(null);
+  };
+  return [position, hide];
 }
+
+const selectionKey = (s: Selection): string => `${s.anchorOffset}:${s.focusOffset}:${s.toString()}`;
 
 /** The notice to show beside the dock: notices fade after a few seconds, errors stay until dismissed. */
 function useToast(view: PlayerView): [PlayerView["notice"], () => void] {
@@ -105,14 +116,25 @@ export function ContentApp({ tabId, host }: { tabId: number; host: HTMLElement }
   const [settings, update] = useSettings();
   const view = describePlayer(session);
   const reading = readsTab(session, tabId);
-  const position = useSelectionPosition(host, reading ? DOCK_RESERVE : 0);
+  const [position, hideWidget] = useSelectionPosition(host, reading ? DOCK_RESERVE : 0);
   const [sheet, setSheet] = useState<DockSheetKind | null>(null);
   const [collapsed, setCollapsed] = useState(() => startsCollapsed(window.innerHeight));
   const [notice, dismiss] = useToast(view);
   const server = session?.server;
+  const [short, setShort] = useState(() => startsCollapsed(window.innerHeight));
   useEffect(() => {
     if (!reading) setSheet(null);
   }, [reading]);
+  // A window that becomes too short for the whole dock folds it to its play button.
+  useEffect(() => {
+    const resize = () => {
+      const now = startsCollapsed(window.innerHeight);
+      setShort(now);
+      if (now) setCollapsed(true);
+    };
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
 
   /** Save a setting that changes the audio, then carry on from the current sentence with it. */
   const change = async (next: Settings) => {
@@ -126,7 +148,10 @@ export function ContentApp({ tabId, host }: { tabId: number; host: HTMLElement }
         <SelectionWidget
           x={position.x}
           y={position.y}
-          onListen={() => void sendAction({ type: "readTab", tabId, mode: "selection" })}
+          onListen={() => {
+            hideWidget();
+            void sendAction({ type: "readTab", tabId, mode: "selection" });
+          }}
         />
       )}
       {reading && (
@@ -136,6 +161,7 @@ export function ContentApp({ tabId, host }: { tabId: number; host: HTMLElement }
           voice={settings.voice}
           collapsed={collapsed}
           onCollapsedChange={setCollapsed}
+          scrolls={short}
           sheet={sheet}
           onSheetChange={setSheet}
           toast={

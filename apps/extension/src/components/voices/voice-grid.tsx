@@ -25,7 +25,7 @@ export function VoiceGrid({
   return (
     <div
       className={cn(
-        "max-h-[368px] overflow-y-auto overscroll-contain [scrollbar-width:thin]",
+        "max-h-[420px] overflow-y-auto overscroll-contain [scrollbar-width:thin]",
         className,
       )}
     >

@@ -47,7 +47,7 @@ export function IconButton({
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute z-20 rounded-lg bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background opacity-0 transition-opacity delay-0 group-hover/hint:opacity-100 group-hover/hint:delay-300 group-has-[:focus-visible]/hint:opacity-100 motion-reduce:transition-none",
+            "pointer-events-none absolute z-20 rounded-lg bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background opacity-0 transition-opacity delay-0 group-hover/hint:opacity-100 group-hover/hint:delay-300 group-has-[:focus-visible]/hint:opacity-100 group-has-[[aria-expanded=true]]/hint:hidden motion-reduce:transition-none",
             HINT_SIDE[hint],
           )}
         >

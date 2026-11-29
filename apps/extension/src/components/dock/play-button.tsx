@@ -55,7 +55,10 @@ export function PlayButton({
           aria-hidden
           width={s.box}
           height={s.box}
-          className={cn("absolute inset-0 -rotate-90", busy && "motion-safe:animate-spin")}
+          className={cn(
+            "pointer-events-none absolute inset-0 -rotate-90",
+            busy && "motion-safe:animate-spin",
+          )}
           style={busy ? { animationDuration: "1.1s" } : undefined}
         >
           <circle
