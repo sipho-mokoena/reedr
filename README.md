@@ -52,14 +52,17 @@ vp run -r build                          # builds apps/extension/dist
 2. Open the extension's **Options** page, enter the server address (`127.0.0.1:18026` locally) and the token from
    `.reedr/config.json`, press **Test connection**, then **Save**.
 3. Read something, any of these ways:
-   - **Select text** on a page: a small **Listen** button appears next to the selection. Press it.
+   - **Select text** on a page: a small round play button appears beside the selection. Press it.
    - **Right-click → Read aloud** (on a selection, or anywhere on a page to read the article).
    - The toolbar popup's play button, or the shortcut Alt+Shift+R (Alt+Shift+P pauses/resumes, Alt+Shift+S stops;
      rebind at `chrome://extensions/shortcuts`).
 
    With nothing selected, reedr reads the article (found with Mozilla Readability). The sentence being spoken is
-   highlighted and the page scrolls along unless you scroll yourself. A floating player gives back / pause / forward
-   a sentence and stop; click any sentence to jump to it. Code blocks and tables are announced, not read out.
+   highlighted in green and the page scrolls along unless you scroll yourself. While reading, a slim column of round
+   buttons sits on the right edge of the window: play/pause (its ring shows how far the reading has got), back and
+   forward a sentence, speed, voice, settings (device, AI cleanup, the selection button) and stop. Speed, voice and
+   settings open beside it and apply at once; Escape closes them. Click any sentence to jump to it. Code blocks and
+   tables are announced, not read out. Navigating the tab away stops the reading.
 
 Chrome closes the offscreen audio document after about 30 seconds of silence. reedr notices, recreates it,
 reconnects and carries on from the current sentence when you resume.
@@ -85,7 +88,7 @@ cd apps/extension && REEDR_E2E=1 vp test run e2e                 # built extensi
 
 ## Clean up text with AI (optional, off by default)
 
-Turn it on in the popup or the in-page player. The server then asks `claude` (Haiku, run locked down: no tools, no
+Turn it on in the settings of the popup or the in-page dock. The server then asks `claude` (Haiku, run locked down: no tools, no
 MCP, a neutral working directory) to tidy each window of sentences: numbers and abbreviations spoken out, page
 furniture ("Share this", "Subscribe") dropped, code and tables described in one line. It needs the `claude`
 command installed and signed in on the **server** machine; if it is missing, fails or takes more than 25 s, reedr

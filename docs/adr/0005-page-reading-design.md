@@ -28,8 +28,21 @@ Status: accepted
 - **Click-to-jump** uses `caretPositionFromPoint`; clicks on links, controls and editable areas, and clicks that
   end a text selection, are ignored.
 - **UI in a Shadow DOM** (`#reedr-root`): the page's CSS cannot reach it. The Tailwind/shadcn CSS is imported with
-  `?inline` and injected into the shadow root with `:root` rewritten to `:root,:host` so the theme variables resolve.
-  Tailwind's shadow utilities depend on `@property`, which shadow roots ignore, so shadows are set inline.
+  `?inline` and adapted by `prepareShadowCss` (unit-tested): `:root` also matches `:host` so the theme variables
+  resolve; `rem` becomes `px`, since `rem` follows the _page's_ root font size; Tailwind's fallback for browsers
+  without `@property` always applies, because shadow roots ignore `@property` and ring, shadow and outline
+  utilities (focus rings) would draw nothing; `@font-face` rules move to the page's `<head>` with extension URLs,
+  because shadow roots ignore them too. The host sets its own font, size and colour (`all:initial` would otherwise
+  leave a serif default).
+- **No portals in the page UI.** shadcn's Popover and Tooltip render into `document.body`, outside the shadow root
+  and its styles. The dock's sheets are plain positioned panels (`sheetPlacement`, unit-tested) with their own
+  Escape/outside-press handling, and hints are CSS. `pointer-events` is enabled on the mount's child only, so it is
+  inherited and utilities like `pointer-events-none` still work below it.
+- **A dock, not a panel** (revised after M3): while reading, the page shows a slim column of round buttons on the
+  right edge; there are no status words, the play button's icon and progress ring carry the state. Notices are
+  short pills (`toastFor`). The highlight colour is the `--highlight` theme token, read from the shadow host.
+- **A reading belongs to a document.** A content script that starts in a tab whose reading is still active means
+  the tab navigated (or reloaded); it stops that reading rather than letting it play on with nothing to highlight.
 - **State reaches the page through `chrome.storage.session`** (access level widened for content scripts), not by
   broadcasting messages; the floating player is a view of the stored session.
 
