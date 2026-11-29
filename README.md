@@ -25,14 +25,21 @@ cd workers/kitten && uv sync            # Python env with CUDA torch (also runs 
 
 ## Running the server
 
+As a service (systemd user unit, starts at boot, restarts on failure):
+
 ```sh
-cd apps/server && bun src/main.ts       # listens on 127.0.0.1:18026 only
+./deploy/install-service.sh              # compiles apps/server to one binary and installs + starts the service
+systemctl --user status reedr-server     # logs: journalctl --user -u reedr-server -f
 ```
 
-On first start it writes `.reedr/config.json` (gitignored) containing a random token. Put that token and the
-server URL into the extension's options page. Workers load on first use per device and unload after 10 idle minutes.
+The binary goes to `~/.local/bin/reedr-server`; config and caches to `~/.config/reedr/` (`config.json` holds the
+random token, generated on first start, mode 0600). The worker's Python env stays in this repo
+(`workers/kitten/.venv`), so keep the repo where it is or re-run the installer after moving it.
 
-Environment: `REEDR_PORT`, `REEDR_CONFIG_DIR`, `REEDR_LOOKAHEAD` (sentences ahead of the last played, default 4),
+Or by hand, from a checkout: `cd apps/server && bun src/main.ts` (config in `.reedr/`, gitignored).
+It listens on `127.0.0.1:18026` only. Workers load on first use per device and unload after 10 idle minutes.
+
+Environment: `REEDR_PORT`, `REEDR_CONFIG_DIR`, `REEDR_WORKER_DIR`, `REEDR_LOOKAHEAD` (sentences ahead of the last played, default 4),
 `REEDR_IDLE_UNLOAD_MS`, `REEDR_CACHE=off`, `REEDR_CACHE_INCLUDE_DEVICE=1`, `REEDR_PYTHON`.
 
 Try it from the terminal (prints a sha256 and generation time per sentence):
@@ -109,5 +116,3 @@ tailscale serve --bg --https=443 http://127.0.0.1:18026
 
 The extension then connects to `wss://<machine>.ts.net/ws` with the same token. Do not use `tailscale funnel`;
 the token is the only authentication and the endpoint should stay inside your tailnet.
-
-A systemd user unit is provided at `deploy/reedr-server.service`. It is **not installed or enabled** by this repo.

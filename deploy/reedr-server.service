@@ -1,13 +1,18 @@
-# Not installed by default. To use it:
-#   cp deploy/reedr-server.service ~/.config/systemd/user/ && systemctl --user enable --now reedr-server
+# systemd user service for the reedr server. Installed by `deploy/install-service.sh`.
 [Unit]
 Description=reedr text-to-speech server
 After=network.target
 
 [Service]
-WorkingDirectory=%h/Workspace/sipho-mokoena/reedr/apps/server
-ExecStart=%h/.bun/bin/bun src/main.ts
+ExecStart=%h/.local/bin/reedr-server
+WorkingDirectory=%h
+# Config (token, caches) lives here; the worker's Python env lives in the repo.
+Environment=REEDR_CONFIG_DIR=%h/.config/reedr
+Environment=REEDR_WORKER_DIR=@REPO@/workers/kitten
+# So the optional AI cleanup can find `claude`.
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
 Restart=on-failure
+RestartSec=3
 
 [Install]
 WantedBy=default.target

@@ -9,7 +9,8 @@
     "dev": "bun --watch src/main.ts",
     "test": "vp test run",
     "client": "bun src/cli/client.ts",
-    "build": "bun build src/main.ts --target=bun --outdir dist"
+    "build": "bun build src/main.ts --target=bun --outdir dist",
+    "compile": "bun build --compile src/main.ts --outfile dist/reedr-server"
   },
   "dependencies": {
     "@reedr/core": "workspace:*",

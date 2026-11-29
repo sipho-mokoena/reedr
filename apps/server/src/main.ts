@@ -23,7 +23,8 @@ async function chooseBackend(): Promise<{
     };
   }
   const { PythonBackend } = await import("./python-backend.ts");
-  const cwd = join(import.meta.dir, "../../../workers/kitten");
+  // A compiled binary cannot find the worker relative to itself, so the service sets REEDR_WORKER_DIR.
+  const cwd = process.env.REEDR_WORKER_DIR ?? join(import.meta.dir, "../../../workers/kitten");
   return {
     backend: new PythonBackend({
       cwd,
