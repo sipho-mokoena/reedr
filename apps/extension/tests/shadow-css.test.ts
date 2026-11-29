@@ -41,4 +41,21 @@ describe("prepareShadowCss", () => {
       '@font-face{font-family:X;src:url("chrome-extension://abc/assets/x.woff2")}',
     );
   });
+
+  test("Tailwind's @property fallbacks always apply (shadow roots ignore @property, so rings and shadows need them)", () => {
+    const css =
+      "@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before{--tw-ring-shadow:0 0 #0000}}}";
+    const { shadow } = prepareShadowCss(css, BASE);
+    expect(shadow).toBe(
+      "@layer properties{@supports (display:block) {*,:before{--tw-ring-shadow:0 0 #0000}}}",
+    );
+  });
+
+  test("the same in Tailwind's unminified output", () => {
+    const css =
+      "@layer properties {\n  @supports (((-webkit-hyphens: none)) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {\n    *, ::before { --tw-shadow: 0 0 #0000; }\n  }\n}";
+    const { shadow } = prepareShadowCss(css, BASE);
+    expect(shadow).toContain("@supports (display:block) {");
+    expect(shadow).not.toContain("hyphens");
+  });
 });

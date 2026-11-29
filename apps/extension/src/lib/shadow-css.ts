@@ -13,7 +13,9 @@ export interface ShadowCss {
  * - theme variables declared on `:root` are also declared on `:host`;
  * - `rem` (relative to the *page's* root font size) becomes `px`, so a site with `html{font-size:10px}`
  *   cannot shrink the UI;
- * - `@font-face` rules are split out, with their `/assets/...` URLs pointed at the extension.
+ * - `@font-face` rules are split out, with their `/assets/...` URLs pointed at the extension;
+ * - Tailwind's fallback for browsers without `@property` always applies: shadow roots ignore
+ *   `@property`, so without it ring, shadow and outline utilities draw nothing (no focus rings).
  */
 export function prepareShadowCss(css: string, extensionBase: string): ShadowCss {
   const base = extensionBase.replace(/\/$/, "");
@@ -23,6 +25,7 @@ export function prepareShadowCss(css: string, extensionBase: string): ShadowCss 
     return "";
   });
   const shadow = withoutFonts
+    .replace(/(@layer properties\s*\{\s*)@supports[^{]*\{/g, "$1@supports (display:block) {")
     .replaceAll(":root", ":root,:host")
     .replace(/(^|[^\w.-])(-?\d*\.?\d+)rem\b/g, (_, before: string, n: string) => {
       const px = Number(n) * REM_PX;

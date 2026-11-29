@@ -41,12 +41,18 @@ export function DockSheet({ label, anchor, dock, onClose, children }: DockSheetP
     return () => window.removeEventListener("resize", measure);
   }, [anchor, dock]);
 
+  // Focus moves in once the sheet is placed.
+  const placed = place !== null;
   useEffect(() => {
-    const opener = anchor.current;
+    if (!placed) return;
     (
       sheet.current?.querySelector<HTMLElement>("[aria-checked=true], [data-state=on]") ??
       sheet.current?.querySelector<HTMLElement>(FOCUSABLE)
     )?.focus({ preventScroll: true });
+  }, [placed]);
+
+  useEffect(() => {
+    const opener = anchor.current;
     const inside = (event: Event) => {
       const path = event.composedPath();
       return (
@@ -78,10 +84,10 @@ export function DockSheet({ label, anchor, dock, onClose, children }: DockSheetP
       aria-label={label}
       className="fixed z-10 overflow-y-auto overscroll-contain rounded-[28px] border border-white/[0.06] bg-card p-5 text-card-foreground [scrollbar-width:thin] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-2 motion-safe:duration-150"
       style={{
+        // Off screen (not hidden: hidden elements cannot take focus) until measured.
         left: place?.left ?? -9999,
         top: place?.top ?? 0,
         maxHeight: place?.maxHeight,
-        visibility: place ? "visible" : "hidden",
         // Tailwind's shadows rely on @property, which shadow roots ignore.
         boxShadow: "0 18px 50px rgb(0 0 0 / 38%), 0 2px 8px rgb(0 0 0 / 20%)",
       }}
