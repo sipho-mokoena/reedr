@@ -11,7 +11,26 @@ packages/core    Pure TypeScript shared by all of them
 docs/            ADRs (docs/adr), protocol, determinism evidence
 ```
 
-## Setup
+## Install
+
+Grab the two files from the [latest release](https://github.com/sipho-mokoena/reedr/releases/latest).
+
+1. **Server** (Linux x64; needs [uv](https://docs.astral.sh/uv/) and systemd; an NVIDIA GPU is optional):
+
+   ```sh
+   tar xzf reedr-server-*-linux-x64.tar.gz && cd reedr-server && ./install.sh
+   ```
+
+   It sets up the worker's Python environment (the first run downloads CUDA PyTorch, a few GB), installs the
+   binary to `~/.local/bin`, starts a systemd user service on `127.0.0.1:18026`, and prints the token.
+
+2. **Extension**: unzip `reedr-extension-*.zip`, open `chrome://extensions` (any Chromium browser), switch on
+   **Developer mode**, **Load unpacked**, pick the folder.
+3. Open the extension's **Options**, enter `127.0.0.1:18026` and the token, **Test**, **Save**.
+
+To build the release files yourself: `./deploy/release.sh <version>`.
+
+## Setup (from source)
 
 Requirements: Vite+ (`vp`), Bun, uv, Node 22+, and for the GPU an NVIDIA driver.
 

@@ -7,7 +7,7 @@ bun run compile
 mkdir -p "$HOME/.local/bin" "$HOME/.config/reedr" "$HOME/.config/systemd/user"
 install -m 755 dist/reedr-server "$HOME/.local/bin/reedr-server.new"
 mv -f "$HOME/.local/bin/reedr-server.new" "$HOME/.local/bin/reedr-server"
-sed "s#@REPO@#$repo#" "$repo/deploy/reedr-server.service" > "$HOME/.config/systemd/user/reedr-server.service"
+sed "s#@WORKERS@#$repo/workers/kitten#" "$repo/deploy/reedr-server.service" > "$HOME/.config/systemd/user/reedr-server.service"
 systemctl --user daemon-reload
 systemctl --user enable reedr-server
 systemctl --user restart reedr-server

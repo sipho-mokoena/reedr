@@ -42,3 +42,6 @@ config.local.json
 storybook-static/
 .cache/
 .claude/settings.local.json
+
+# release artifacts
+release/

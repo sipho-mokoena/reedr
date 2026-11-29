@@ -1,4 +1,5 @@
-# systemd user service for the reedr server. Installed by `deploy/install-service.sh`.
+# systemd user service for the reedr server. Installed by deploy/install-service.sh (from a checkout)
+# or by install.sh (from a release tarball), which fill in @WORKERS@.
 [Unit]
 Description=reedr text-to-speech server
 After=network.target
@@ -6,9 +7,9 @@ After=network.target
 [Service]
 ExecStart=%h/.local/bin/reedr-server
 WorkingDirectory=%h
-# Config (token, caches) lives here; the worker's Python env lives in the repo.
+# Config (token, caches) lives here; @WORKERS@ holds the worker and its Python env.
 Environment=REEDR_CONFIG_DIR=%h/.config/reedr
-Environment=REEDR_WORKER_DIR=@REPO@/workers/kitten
+Environment=REEDR_WORKER_DIR=@WORKERS@
 # So the optional AI cleanup can find `claude`.
 Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
 Restart=on-failure
