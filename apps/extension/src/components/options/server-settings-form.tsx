@@ -76,7 +76,7 @@ export function ServerSettingsForm({
           title={normalized ?? undefined}
           value={draft.serverUrl}
           onChange={(e) => setDraft({ ...draft, serverUrl: e.target.value })}
-          aria-invalid={normalized === null}
+          aria-invalid={draft.serverUrl.trim() !== "" && normalized === null}
         />
       </Field>
       <Field id="reedr-token" label="Token" icon={KeyRound}>
